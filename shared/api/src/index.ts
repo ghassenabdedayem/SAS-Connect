@@ -12,9 +12,13 @@ import type { components, paths } from "./schema";
 export type Paths = paths;
 export type Schemas = components["schemas"];
 
-export type ApiError = Schemas["ErrorEnvelope"] extends never
-  ? { code: string; message: string; details: Record<string, unknown>; request_id: string | null }
-  : Schemas["ErrorEnvelope"];
+/** Enveloppe d'erreur de SPECS §7.1 (non décrite comme composant dans le schéma OpenAPI). */
+export interface ApiError {
+  code: string;
+  message: string;
+  details: Record<string, unknown>;
+  request_id: string | null;
+}
 
 export interface ClientOptions {
   baseUrl: string;

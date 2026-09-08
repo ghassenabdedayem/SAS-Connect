@@ -41,7 +41,10 @@ export function OrderCreatePage() {
     setError(null);
     try {
       const body = {
-        customer: customerMode === "existing" && customerId ? { id: customerId } : customer,
+        customer:
+          customerMode === "existing" && customerId
+            ? { id: customerId }
+            : { ...customer, preferred_language: "fr" as const },
         vehicle:
           vehicleMode === "existing" && vehicleId
             ? { id: vehicleId }

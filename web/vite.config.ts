@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig } from "vitest/config";
 
 // Le proxy `/api` rend le backend « même origine » : le cookie de rafraîchissement staff
 // (HttpOnly, SameSite=strict) circule sans configuration CORS (SPECS §8.3).

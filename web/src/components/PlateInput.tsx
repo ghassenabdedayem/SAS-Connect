@@ -48,7 +48,7 @@ export function PlateInput({ value, onChange }: { value: string; onChange: (plat
             />
           </Field>
           <span className="pb-3 text-lg font-semibold" dir="rtl">
-            تونس
+            {t("vehicle.plateToken")}
           </span>
           <Field label={t("vehicle.plateRight")}>
             <input
