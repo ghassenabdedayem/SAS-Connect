@@ -29,6 +29,35 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-10 — Phase D : compilation et recette des frontends — Fait (recette manuelle à dérouler par le propriétaire)
+
+**Environnement** : Node 24.19.0, npm 11.17.0, GNU make 3.81. Backend et `shared/api/openapi.json` **non modifiés** ; aucune migration.
+
+**Fait**
+- `make api-client` → `shared/api/src/schema.d.ts` généré (84 Ko), committé pour qu'un checkout compile.
+- `web/` : `typecheck`, `lint`, `test` (3), `build` verts. Commit `c1d690b`.
+- `mobile/` : `typecheck`, `expo-doctor` 18/18, `expo export --platform web` verts. Commit `20319d1`.
+- Serveurs de recette : API (`make dev`, par le propriétaire), Vite `http://localhost:5173`, Expo web `http://localhost:8081` — les trois répondent.
+
+**Corrections triviales (typage, outillage) — aucun changement de comportement**
+- `shared/api/src/index.ts` : `ApiError` déclaré localement (l'enveloppe d'erreur §7.1 n'est pas un composant du schéma OpenAPI).
+- `web` : `preferred_language: "fr"` envoyé explicitement à la création (le type généré le rend requis) ; `@types/node` ; `vitest` 2 → 3 (Vite 6) ; `defineConfig` depuis `vitest/config` ; classes Tailwind v4 déclarées en `@utility` (même rendu) ; jeton « تونس » via `vehicle.plateToken` du catalogue (lint i18n).
+- `mobile` : annotation `AuthState` de la fabrique Zustand ; `metro.config.js` (dépendance `file:` hors racine) ; `react-native` 0.81.0 → 0.81.5 (`expo install --fix`) ; `react-dom`, `react-native-web`, `@expo/metro-runtime` pour la version web ; `tsconfig.json` normalisé par Expo.
+
+**Correction avec décision (à valider)**
+- Écran OTP mobile, bouton « Récupérer le code (dev) » : `GET /_dev/otp` n'existe pas dans le schéma figé, **par construction** (SPECS §7.7, test backend `test_openapi_export`). Le client typé ne peut donc pas l'appeler ; l'appel se fait en `fetch` brut, hors client, uniquement en `__DEV__`. Alternative refusée sans votre accord : inclure `/_dev/otp` dans `openapi.json` (changement de contrat).
+
+**Licences JS** (`license-checker --summary`)
+- `web` (323 paquets) : MIT 265, Apache-2.0 20, ISC 18, BSD-2 8, BSD-3 3, MPL-2.0 2, MIT-0 1, Python-2.0 1, CC-BY-4.0 1, BlueOak 1, (MIT OR CC0) 1, UNLICENSED 2 (nos paquets).
+- `mobile` (845 paquets) : MIT 727, ISC 42, BSD-3 22, Apache-2.0 17, BSD-2 13, BlueOak 9, (MIT OR CC0) 3, Unlicense 2, 0BSD 2, MPL-2.0 2, Python-2.0 1, CC-BY-4.0 1, (BSD-2 OR MIT OR Apache) 1, **(BSD-3-Clause OR GPL-2.0) 1 = `node-forge`** (double licence, BSD applicable ; outillage transitif du CLI Expo, hors bundle), UNLICENSED 2 (nos paquets).
+- **Aucune GPL/AGPL/LGPL exclusive.** MPL-2.0 (copyleft faible, par fichier) : dépendances d'outillage, non modifiées.
+
+**Écart de forme signalé** : la documentation OpenAPI est servie sous `/api/v1/docs` (SPECS §7.1 écrit `/docs`). Volontaire : tout vit sous le préfixe versionné.
+
+**Non vérifiable sans development build** : push réel (jeton Expo, réception, deep link), SecureStore natif, permission de notification. Voir la procédure de recette.
+
+---
+
 ## 2026-09-09 — Phase C, blocs 4–6 : frontends, seed, scénario d'acceptation
 
 **État : Node.js absent de la machine** (choix du propriétaire : installation à sa charge). Conséquences précises :
