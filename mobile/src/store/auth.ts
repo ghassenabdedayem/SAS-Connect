@@ -25,7 +25,7 @@ const secureStorage = {
 
 export const useAuth = create<AuthState>()(
   persist(
-    (set) => ({
+    (set): AuthState => ({
       accessToken: null,
       refreshToken: null,
       deviceId: null,

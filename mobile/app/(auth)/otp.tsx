@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { DEV_OTP_ENABLED, api, unwrap } from "../../src/api/client";
+import { API_URL, DEV_OTP_ENABLED, api, unwrap } from "../../src/api/client";
 import { Button, ErrorText, Input } from "../../src/components/ui";
 import { useAuth } from "../../src/store/auth";
 
@@ -54,10 +54,19 @@ export default function OtpScreen() {
     }
   }
 
-  // Développement uniquement (SPECS §10.4) : lit le code exposé par l'API locale.
+  // Développement uniquement (SPECS §10.4). La route /_dev/otp n'appartient pas au contrat
+  // OpenAPI figé (SPECS §7.7) : appel brut, hors client typé.
   async function fetchDevCode() {
-    const result = await api.GET("/api/v1/_dev/otp", { params: { query: { phone: phone ?? "" } } });
-    if (result.data) setCode(result.data.code);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/v1/_dev/otp?phone=${encodeURIComponent(phone ?? "")}`,
+      );
+      if (!response.ok) return;
+      const body = (await response.json()) as { code?: string };
+      if (typeof body.code === "string") setCode(body.code);
+    } catch {
+      // Silencieux : bouton de confort, l'utilisateur peut saisir le code manuellement.
+    }
   }
 
   return (
