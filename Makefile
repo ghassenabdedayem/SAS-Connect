@@ -3,7 +3,7 @@
 
 .PHONY: init up down logs dev migrate migration migrate-check seed test lint gen-keys \
         create-superadmin dev-customer dev-otp check-push-receipts openapi openapi-check \
-        api-client purge-auth-data web mobile
+        api-client purge-auth-data web mobile acceptance
 
 BACKEND = cd backend && uv run
 API_URL ?= http://localhost:8000
@@ -72,3 +72,12 @@ dev-otp:
 
 check-push-receipts:
 	$(BACKEND) python -m app.cli.check_push_receipts
+
+web:
+	cd web && npm install && npm run dev
+
+mobile:
+	cd mobile && npm install && npx expo start
+
+acceptance:
+	powershell -ExecutionPolicy Bypass -File scripts/acceptance_v1.ps1

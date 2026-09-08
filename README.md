@@ -95,12 +95,28 @@ Variables notables :
 | `MIGRATION_DATABASE_URL` | Rôle propriétaire `sasconnect_owner` (Alembic, commandes d'administration). |
 | `DEV_OTP_EXPOSURE_ENABLED` | Expose le dernier code OTP sur `GET /api/v1/_dev/otp?phone=…` (développement uniquement). |
 
+## Démonstration complète (v1)
+
+```
+make seed              # jeu de démonstration idempotent (admin / amel / karim, 12 dossiers)
+make dev               # API
+make api-client        # Node : génère le client TypeScript depuis shared/api/openapi.json
+make web               # back-office sur http://localhost:5173 (proxy /api)
+make mobile            # application client (Expo) ; EXPO_PUBLIC_API_URL = IP LAN de l'API
+make acceptance        # scénario d'acceptation v1 au niveau API (Windows PowerShell)
+```
+
+Comptes du seed : `admin` / `Admin-Demo-2026!` (super admin), `amel` / `Agent-Demo-2026!` (agent actif),
+`karim` (agent en attente de validation). Client témoin : plaque `123 TU 4567`, téléphone `20 123 456`.
+
 ## Structure
 
 ```
-backend/     API FastAPI, domaine, migrations, tests   (phase B)
-web/         Back-office React                          (phase C)
-mobile/      Application client Expo                    (phase C)
+backend/     API FastAPI, domaine, migrations, tests
+shared/api/  Schéma OpenAPI figé et client TypeScript partagé
+web/         Back-office React (atelier + admin)
+mobile/      Application client Expo
+scripts/     init_env, check_no_float, recettes PowerShell
 _ai/         Architecture, index des specs, structure, journal d'avancement
 ```
 

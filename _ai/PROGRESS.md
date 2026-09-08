@@ -29,6 +29,45 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-09 — Phase C, blocs 4–6 : frontends, seed, scénario d'acceptation
+
+**État : Node.js absent de la machine** (choix du propriétaire : installation à sa charge). Conséquences précises :
+- `shared/api/src/schema.d.ts` **non généré** (`make api-client`), donc `web/` et `mobile/` **ni construits, ni typés, ni exécutés** dans cette session. Leur code est écrit contre le contrat `openapi.json` figé ; première commande à lancer après installation de Node : `make api-client`, puis `cd web && npm install && npm run typecheck && npm run test`, puis `cd mobile && npm install && npm run typecheck`.
+- Les critères « back-office utilisable sur téléphone » et « push réel reçu » restent **non vérifiés ici**.
+
+**Fait**
+- `web/` (spec_FE_11–13) : Vite + React 19 + TypeScript strict + Tailwind v4 ; `react-i18next` (catalogue `fr`, lint `i18next/no-literal-string`) ; jeton d'accès en mémoire + refresh par cookie `HttpOnly` avec `X-Requested-With` ; gardes de route côté client (confort) ; liste des dossiers (recherche, portée, filtre étape, retards, groupement par étape) avec **« Avancer → étape » + feuille de confirmation = deux interactions**, `STALE_STATE` géré ; assistant de création (client existant/nouveau, véhicule, saisie structurée de la plaque avec « تونس », date d'entrée, fourchette, étapes non applicables) ; fiche dossier (stepper, chronologie fusionnée des quatre historiques avec corrections mises en évidence, fourchette, règlement, applicabilité, clôture, correction et annulation admin) ; fiches client (édition, ajout de véhicule, réinitialisation d'accès) et véhicule (édition, réaffectation admin, dossier courant, historique) ; admin : vue d'ensemble, comptes (badge des demandes, validation/désactivation/réactivation, création directe), journal des notifications. Cibles tactiles ≥ 44 px, dates en `Africa/Tunis` via `Intl`.
+- `mobile/` (spec_FE_14–15) : Expo Router, Zustand persisté dans `expo-secure-store`, client partagé avec refresh + rejeu ; écran plaque + téléphone, écran OTP avec **bouton de développement** (`__DEV__` + `EXPO_PUBLIC_DEV_OTP_ENABLED`) ; véhicules, dossier (stepper avec étapes « non concernées », fourchette présentée comme estimation, règlement, historique aplati), véhicule, réglages (push on/off, déconnexion) ; permission push demandée après connexion, jeton envoyé par `PUT /me/device`, appui sur la notification → écran du dossier.
+- Seed (`make seed`, spec_BE_10) : 9 clients (3 avec deux véhicules), 12 véhicules, 12 dossiers (9 ouverts, un par étape), 3 non-applicables, 3 en retard, 2 restitués, 1 annulé, 1 correction admin, 1 fourchette modifiée ; comptes `admin`, `amel` (actif), `karim` (en attente) ; idempotent (test `test_seed_is_realistic_and_idempotent`).
+- `scripts/acceptance_v1.ps1` (`make acceptance`) : les dix points du prompt C §6 joués au niveau API contre le serveur local.
+
+**Scénario d'acceptation v1 (prompt C §6) — exécution du 2026-09-09 sur base remise à zéro**
+
+| # | Critère | Résultat |
+|---|---|---|
+| 1 | Super admin : connexion, `POST /admin/users` (agent actif), inscription d'un second agent, refus 403 avant validation, validation | OK |
+| 2 | Agent : connexion, création client + véhicule + dossier (`2026-0001`), second dossier pour un autre client | OK |
+| 3 | `PEINTURE` non applicable au diagnostic | OK |
+| 4 | Fourchette de sortie saisie | OK |
+| 5 | Client : `otp/request` 202 → `/_dev/otp` → `otp/verify` (deux appareils) → `GET /me/vehicles` (le sien seulement) → `PUT /me/device` ; dossier et véhicule d'un autre client → 404 | OK |
+| 6 | Deux progressions → 4 push `STATUS_CHANGED` (2 appareils × 2) ; client voit `PEINTURE = NOT_APPLICABLE` ; aucune clé auteur/commentaire/téléphone dans la sérialisation client | OK |
+| 7 | Fourchette modifiée → 2 push `RELEASE_WINDOW_CHANGED`, aucun `FAILED`, contenu sans immatriculation | OK |
+| 8 | Correction en arrière : agent 403, admin sans commentaire 422, admin avec commentaire 200 ; historique `CREATION, PROGRESSION, PROGRESSION, CORRECTION_ADMIN` avec commentaire ; côté client `CREATION, CHANGEMENT ×3` sans commentaire | OK (voir note) |
+| 9 | `revoke-access` → les deux appareils 401, refresh 401 | OK |
+| 10 | Lecture SQL directe : téléphone, plaque, code OTP illisibles | OK (sortie ci-dessous) |
+| + | Jeton agent sur `/admin/overview` → 403 ; jeton client sur `/repair-orders` → 401 | OK |
+| + | Aucun code OTP dans les logs du serveur | OK (sortie ci-dessous) |
+| + | Tests : `uv run pytest -q` → 357 verts ; `ruff`, `mypy --strict`, `check_no_float` sans erreur | OK |
+| + | Aucun secret dans le dépôt ; `.env.example` fourni ; `.env` ignoré | OK |
+
+Sorties observées (exécution finale, `ECHECS=0`) :
+- SQL : `phone_encrypted = v1.JUJ-dFjsUF5-sksP.fKYy…`, `plate_encrypted = v1.0wMEHJvN7lt-5Ovf.d6VV…`, `code_hash` 64 hex, `notification_log.recipient_masked = +216*****456` / `device:3ccea4d4`, 13 lignes (SMS de repli pour le client sans appareil, 4 + 2 + 2 push après enregistrement des appareils, SMS de repli après révocation).
+- Logs serveur (153 lignes) : `code present : False`, `numero 20123456 present : False`, aucune plaque dans les lignes `push.simulated` ; seules traces : `sms.simulated to_masked=+216*****456 template=…`.
+
+Note : lors de la première exécution, deux artefacts PowerShell 5.1 (corps envoyé en Latin-1, réponse décodée en Latin-1) ont fait apparaître des échecs sur les accents ; le script envoie et décode désormais en UTF-8 explicite. Le serveur n'a jamais été en cause.
+
+---
+
 ## 2026-09-09 — Phase C, bloc 1–3 : API métier, OpenAPI, notifications — Fait
 
 **Décisions prises avec le propriétaire (2026-09-09, répercutées dans SPECS.md)**

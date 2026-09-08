@@ -75,8 +75,36 @@ SAS-Connect/
         └── integration/          conftest (migrations en sous-processus, savepoint par test, app/client),
                                   factories, test_schema, test_auth_staff, test_auth_customer
 
-web/     (phase C)   mobile/  (phase C)
+shared/api/                    Contrat figé et client TypeScript partagé
+├── openapi.json               `make openapi`
+├── package.json               openapi-typescript (génération), openapi-fetch (client)
+└── src/index.ts               createApiClient ; src/schema.d.ts généré par `make api-client`
+
+web/                           Back-office React + Vite + Tailwind (non construit : Node absent)
+├── src/app/                   App (routes, gardes), Layout
+├── src/auth/                  store (jeton en mémoire), api, pages (login, inscription, attente)
+├── src/api/                   client (refresh cookie), hooks TanStack Query
+├── src/components/            ui (ErrorBanner, Field, badges, ConfirmSheet), PlateInput, Stepper
+├── src/features/orders/       OrdersListPage (avancer en 2 interactions), OrderCreatePage, OrderDetailPage
+├── src/features/customers/    CustomersPage, CustomerPage (revoke-access admin), VehiclePage
+├── src/features/admin/        OverviewPage, UsersPage, NotificationsPage
+├── src/i18n/fr.json           Toutes les chaînes
+└── src/lib/                   dates (Africa/Tunis), format (téléphone, plaque)
+
+mobile/                        Application client Expo (non construite : Node absent)
+├── app/_layout.tsx, index.tsx Racine, redirection selon session
+├── app/(auth)/login.tsx, otp.tsx   Plaque + téléphone, code (bouton dev)
+├── app/(app)/index.tsx, orders/[id].tsx, vehicles/[id].tsx, settings.tsx
+└── src/api, src/store (SecureStore), src/notifications, src/components, src/i18n, src/lib
+
+scripts/recette_phase_b.ps1, scripts/acceptance_v1.ps1   Recettes API (Windows PowerShell)
 ```
+
+Ajouts backend de la phase C : `app/api/schemas/orders.py`, `app/api/routers/{repair_orders,customers,admin}.py`,
+`app/services/{customers,repair_orders,workflow_actions,references,clock,notifications}.py`,
+`app/adapters/expo_push_sender.py`, `app/cli/{seed,export_openapi,purge_auth_data,check_push_receipts}.py`,
+`tests/integration/{helpers,test_orders_api,test_me_and_notifications,test_seed_and_openapi}.py`,
+`tests/unit/test_expo_push_sender.py`.
 
 ## Conventions de placement
 

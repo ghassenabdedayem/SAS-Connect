@@ -1,4 +1,4 @@
-# Recette phase B — parcours HTTP contre le serveur local (PowerShell 5.1+).
+﻿# Recette phase B — parcours HTTP contre le serveur local (PowerShell 5.1+).
 # Prérequis : `make up`, `make migrate`, super admin `admin` créé (CLI), client de démonstration créé
 # (`make dev-customer author=admin first_name=Amine last_name="Ben Salah" phone=20123456 plate="123 TU 4567" make=Peugeot model=208`),
 # API lancée (`make dev`). Usage : `$env:E2E_CUSTOMER_ID='<id client>'; .\scripts\recette_phase_b.ps1`

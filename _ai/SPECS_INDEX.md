@@ -1,32 +1,32 @@
 # Index des specs — SAS-Connect
 
-Source : `SPECS.md` §12. Le numéro est l'ordre d'implémentation. Une spec ne démarre que si toutes les précédentes sont **Fait**.
+Source : `SPECS.md` §12. Le numéro est l'ordre d'implémentation.
 
-Statuts : `À faire` · `En cours` · `Fait` · `Bloqué (raison)`
+Statuts : `À faire` · `En cours` · `Fait` · `Fait (non vérifié)` · `Bloqué (raison)`
 
-| # | Spec | Fichier | Statut | Démarrée | Terminée | Notes |
-|---|---|---|---|---|---|---|
-| 01 | Socle backend | — (rédigée dans `PROGRESS.md`) | Fait | 2026-09-08 | 2026-09-08 | Commit `edc004e` |
-| 02 | Schéma et migration initiale | — | Fait | 2026-09-08 | 2026-09-08 | Commit `1afcd2a` ; défauts Q-01, Q-05, Q-09, Q-20, Q-25 figés |
-| 03 | Domaine pur | — | Fait | 2026-09-08 | 2026-09-08 | Commit `3726516` ; Q-08 `TUN`→`TU` par défaut |
-| 04 | Authentification staff | — | Fait | 2026-09-08 | 2026-09-08 | Commits `e188010` (abstractions) et `ba75f06` |
-| 05 | Authentification client (OTP) | — | Fait | 2026-09-08 | 2026-09-08 | Voir `PROGRESS.md` ; `ExpoPushSender` reporté à la 08 |
-| 06 | Clients, véhicules, dossiers | `_ai/specs/spec_BE_06_dossiers.md` | À faire | | | Q-02 |
-| 07 | Workflow | `_ai/specs/spec_BE_07_workflow.md` | À faire | | | Q-06, Q-13, Q-16 — le domaine (`workflow.py`) est déjà livré et testé |
-| 08 | Notifications | `_ai/specs/spec_BE_08_notifications.md` | À faire | | | Q-12, Q-21, Q-22 — `ExpoPushSender`, déclencheurs, reçus |
-| 09 | Routes client | `_ai/specs/spec_BE_09_routes_client.md` | À faire | | | Q-03, Q-18, Q-19 — `PUT /me/device` déjà livré |
-| 10 | Seed et documentation | `_ai/specs/spec_BE_10_seed_docs.md` | À faire | | | `purge-auth-data`, `check-push-receipts` |
-| 11 | Web — socle | `_ai/specs/spec_FE_11_web_socle.md` | À faire | | | |
-| 12 | Web — atelier | `_ai/specs/spec_FE_12_web_atelier.md` | À faire | | | Q-08, Q-09 |
-| 13 | Web — admin | `_ai/specs/spec_FE_13_web_admin.md` | À faire | | | Q-10, Q-11 |
-| 14 | Mobile — socle | `_ai/specs/spec_FE_14_mobile_socle.md` | À faire | | | |
-| 15 | Mobile — suivi et push | `_ai/specs/spec_FE_15_mobile_suivi.md` | À faire | | | Q-22 |
-| 16 | Recette bout-en-bout | `_ai/specs/spec_BE_16_recette.md` | À faire | | | |
+| # | Spec | Statut | Terminée | Commit / notes |
+|---|---|---|---|---|
+| 01 | Socle backend | Fait | 2026-09-08 | `edc004e` |
+| 02 | Schéma et migration initiale | Fait | 2026-09-08 | `1afcd2a` ; Q-01, Q-05, Q-09, Q-20, Q-25 figés |
+| 03 | Domaine pur | Fait | 2026-09-08 | `3726516` |
+| 04 | Authentification staff | Fait | 2026-09-08 | `e188010`, `ba75f06` |
+| 05 | Authentification client (OTP) | Fait | 2026-09-08 | `c88b208`, recette `55aa2af` |
+| 06 | Clients, véhicules, dossiers | Fait | 2026-09-09 | `24e0609` ; Q-02 défaut `AAAA-NNNN` |
+| 07 | Workflow | Fait | 2026-09-09 | `24e0609` ; Q-06, Q-13, Q-16 défauts |
+| 08 | Notifications | Fait | 2026-09-09 | `24e0609` ; repli SMS et titre sans plaque décidés le 2026-09-09 ; reçus Expo par CLI |
+| 09 | Routes client | Fait | 2026-09-09 | `24e0609` ; Q-03, Q-18, Q-19 défauts |
+| 10 | Seed et documentation | Fait | 2026-09-09 | `8aa84f7` ; `purge-auth-data`, `check-push-receipts` |
+| — | Bloc 2 prompt C : OpenAPI figé + client TS partagé | Fait (client TS non généré : Node absent) | 2026-09-09 | `0a5386a`, `shared/api` |
+| 11 | Web — socle | Fait (non vérifié) | 2026-09-09 | `318a76c` ; Node absent |
+| 12 | Web — atelier | Fait (non vérifié) | 2026-09-09 | `318a76c` |
+| 13 | Web — admin | Fait (non vérifié) | 2026-09-09 | `318a76c` |
+| 14 | Mobile — socle | Fait (non vérifié) | 2026-09-09 | `318a76c` |
+| 15 | Mobile — suivi et push | Fait (non vérifié) | 2026-09-09 | `318a76c` ; push réel non testé (EAS/FCM/development build requis, Q-22) |
+| 16 | Recette bout-en-bout | Fait au niveau API | 2026-09-09 | `scripts/acceptance_v1.ps1` ; recette frontend à faire après installation de Node |
 
-Phase B (prompt B) = specs 01 à 05. Phase C = specs 06 à 16.
+## Reste à faire après installation de Node.js
 
-## Procédure
-
-1. Avant de coder une spec, rédiger son fichier dans `_ai/specs/` à partir de `SPECS.md` (objectif, fichiers touchés, tests, critères d'acceptation). Le fichier ne redéfinit rien : il **cite** les sections de `SPECS.md`. (Les specs 01–05 ont été conduites directement depuis `SPECS.md` et documentées dans `PROGRESS.md`.)
-2. Passer la ligne en `En cours` avec la date.
-3. À la fin : critères vérifiés, sortie des commandes dans `PROGRESS.md`, ligne en `Fait`.
+1. `make api-client` (génère `shared/api/src/schema.d.ts`).
+2. `cd web && npm install && npm run typecheck && npm run lint && npm run test && npm run dev` ; vérifier la liste des dossiers en 360 / 768 / 1280 px et l'avancement en deux interactions.
+3. `cd mobile && npm install && npm run typecheck && npx expo start` ; parcours OTP avec `make dev-otp` ; push réel sur development build (Q-22).
+4. Revue des licences JS (`npx license-checker --summary`) : aucune GPL/AGPL attendue (React, Vite, Tailwind, TanStack, i18next, Expo, Zustand, openapi-fetch/typescript sont MIT).

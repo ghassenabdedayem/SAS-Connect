@@ -22,7 +22,7 @@ Trois rôles (`CLIENT`, `AGENT`, `SUPER_ADMIN`), deux types de jeton (`customer`
 | Couche | Répertoire | Contient | Peut importer |
 |---|---|---|---|
 | API | `app/api/` | Routeurs, schémas Pydantic (`schemas/`), dépendances (`deps.py` : session, IP, `require_staff`, `current_customer`), mapping erreurs → HTTP (`errors.py`) | `services`, `domain`, `core`, `db` |
-| Services | `app/services/` | Cas d'usage transactionnels : `auth_staff`, `auth_customer`, `admin_users`, `tokens` (refresh), `rate_limit` | `domain`, `db`, `ports`, `core`, `api.schemas` (DTO d'entrée uniquement) |
+| Services | `app/services/` | Cas d'usage transactionnels : `auth_staff`, `auth_customer`, `admin_users`, `tokens`, `rate_limit`, `customers`, `repair_orders` (création, listes, présentation staff/client), `workflow_actions` (**chaque transition passe par le domaine**), `references`, `clock`, `notifications` (déclenchement post-commit, push + repli SMS, journal, reçus) | `domain`, `db`, `ports`, `core`, `api.schemas` (DTO) |
 | Domaine | `app/domain/` | **Pur** : `workflow.py`, `normalization.py`, `crypto.py`, `money.py`, `enums.py`, `errors.py` | stdlib et `cryptography` |
 | Ports | `app/ports/` | `KeyProvider`, `SmsSender`, `PushSender` | `domain` |
 | Adapters | `app/adapters/` | `EnvKeyProvider`, `LogSmsSender`, `LogPushSender`, `DevOtpStore` | `ports`, `core.config`, `domain` |
@@ -57,14 +57,21 @@ Règle : **les flèches vont vers le bas** (`api → services → domain`). Le d
 - **Staff** : `POST /auth/staff/login` → access JWT (15 min) + cookie `sas_refresh` (`HttpOnly`, `SameSite=strict`, `Path=/api/v1/auth/staff`). `POST /auth/staff/refresh` exige `X-Requested-With: SAS-Connect`, tourne le jeton, révoque la famille en cas de réutilisation.
 - **Client** : `POST /auth/customer/otp/request` (202 toujours) → SMS simulé → `POST /auth/customer/otp/verify` → access JWT (`did` = appareil) + refresh en corps. Un appareil par connexion ; `PUT /me/device` pour le jeton push ; `POST /admin/customers/{id}/revoke-access` coupe tout.
 
-## 6. Frontends (phase C)
+## 6. Flux métier
 
-- `web/` : SPA. État serveur via TanStack Query ; access token en mémoire ; refresh via cookie et proxy Vite `/api`.
-- `mobile/` : Expo Router. Jetons dans `SecureStore`. Intercepteur 401 → refresh → rejeu.
+- `POST /repair-orders` : une transaction — client (créé ou existant) → véhicule (créé ou existant, plaque unique) → refus si dossier ouvert → référence `AAAA-NNNN` (compteur `reference_sequence` incrémenté par `INSERT … ON CONFLICT`) → dossier + 9 `repair_order_step` + `status_history CREATION` + historiques d'applicabilité et de fourchette → commit → notification `ORDER_CREATED` planifiée.
+- Actions (`workflow_actions`) : `SELECT … FOR UPDATE` sur le dossier → `OrderState` construit depuis le dossier et ses étapes → fonction de domaine (`advance`, `correct_status`, `close_order`, `cancel_order`, `set_applicability`, `set_release_window`, `change_payment_status`) → écriture de l'historique append-only et du champ dénormalisé → commit → notification planifiée si la transition en porte une.
+- Notifications (`notifications.dispatch`, `BackgroundTask` après la réponse) : une ligne `notification_log` par appareil push actif ; **repli SMS** si aucun appareil push et `NOTIFICATION_SMS_FALLBACK_ENABLED` ; envoi ; résultat journalisé ; `DeviceNotRegistered` → jeton effacé sans révoquer l'appareil. Un échec n'affecte jamais l'action métier.
+- Vues client (`repair_orders.customer_detail`) : types de transition aplatis (`CHANGEMENT`), aucun auteur, commentaire, téléphone ni donnée interne — vérifié par test sur la sérialisation et sur le schéma OpenAPI.
 
-## 7. À compléter en phase C
+## 7. Contrat et frontends
 
-- [ ] Schéma des transactions de `POST /repair-orders` (spec 06)
-- [ ] Déclencheurs de notification et `ExpoPushSender`, reçus (spec 08)
-- [ ] Stratégie de génération du client API web/mobile (spec 11/14)
-- [ ] `purge-auth-data`, `check-push-receipts` (spec 10)
+- `shared/api/openapi.json` : schéma figé (`make openapi`, `make openapi-check`) ; `shared/api/src/index.ts` : fabrique `createApiClient` (openapi-fetch) avec injection du jeton et rejeu après refresh ; `schema.d.ts` généré par `make api-client` (Node requis).
+- `web/` : SPA React ; état serveur TanStack Query ; access token en mémoire ; refresh par cookie `HttpOnly` via le proxy Vite ; gardes de route côté client (confort) ; action « Avancer » en deux interactions avec `expected_status`.
+- `mobile/` : Expo Router ; jetons dans `SecureStore` (Zustand persisté) ; 401 → refresh → rejeu ; push Expo enregistré après permission, deep link vers le dossier.
+
+## 8. Dette et points ouverts
+
+- Frontends non construits dans la session du 2026-09-09 (Node absent) : voir `PROGRESS.md`.
+- Reçus Expo consultés par CLI (`check-push-receipts`), pas de planificateur en v1.
+- Pas de file d'attente : les notifications partent dans le processus API après la réponse.
