@@ -879,6 +879,7 @@ Modifier `phone` recalcule `phone_hash` ; les sessions client existantes sont co
 | `POST /admin/repair-orders/{id}/correct-status` | P18 | `{ to_status, comment }` | `200 RepairOrderDetail` | 409 `SAME_STATUS`, `STEP_NOT_APPLICABLE`, `ORDER_CLOSED`, 422 `COMMENT_REQUIRED` |
 | `POST /admin/repair-orders/{id}/cancel` | P19 | `{ comment }` | `200 RepairOrderDetail` | 409 `ORDER_CLOSED`, 422 `COMMENT_REQUIRED` |
 | `GET /admin/users` | P21 | `status=` répétable, pagination | `200 Page<UserView>` | |
+| `POST /admin/users` | P21 | `{ username, password, full_name }` | `201 UserView` — compte `AGENT` créé directement `ACTIF`, validé par l'appelant (décision du 2026-09-09, Q-10 tranchée « oui ») | 409 `USERNAME_TAKEN`, 422 |
 | `POST /admin/users/{id}/validate` | P21 | | `200 UserView` | 409 `INVALID_USER_STATUS` (pas en attente) |
 | `POST /admin/users/{id}/deactivate` | P21 | | `200 UserView` ; révoque toutes ses sessions (`USER_DEACTIVATED`) | 409 `INVALID_USER_STATUS`, 409 `CANNOT_DEACTIVATE_SELF` |
 | `POST /admin/users/{id}/reactivate` | P21 | | `200 UserView` | 409 `INVALID_USER_STATUS` |
@@ -1250,11 +1251,13 @@ Alternatives rejetées : code OTP fixe en développement (risque de fuite en pro
 | Demande d'OTP avec correspondance | `OTP_CODE` | SMS | Le téléphone saisi (= celui du client) |
 | Demande de compte agent | — | in-app | Badge + liste dans le back-office admin (pas de ligne `notification_log`) [Q-11] |
 
+**Repli SMS (décision du 2026-09-09, amendement du prompt C).** Pour chaque événement push ci-dessus, si le client n'a **aucun appareil actif porteur d'un jeton push**, le même message (corps du gabarit) est envoyé par SMS au téléphone du client via `SmsSender`, avec une ligne `notification_log` (`channel = SMS`). Si au moins un appareil push existe, aucun SMS n'est envoyé. Configurable par `NOTIFICATION_SMS_FALLBACK_ENABLED` (défaut `true`). Le point 6 de §11.3 devient : « client sans appareil push : ligne SMS de repli si activé, sinon aucune ligne ».
+
 Non notifiés [D-20] [Q-12] : changement de règlement, changement d'applicabilité, modifications de fiche client/véhicule.
 
 ### 11.2 Contenu des messages (catalogue `backend/app/i18n/fr.json`, gabarits rendus côté serveur)
 
-Le titre est toujours `SAS Auto · {plate}` [Q-21]. Les dates sont rendues en `Africa/Tunis`, format court français (`12 sept.`).
+Le titre est toujours `SAS Auto · {vehicle}` où `{vehicle}` = marque + modèle (ex. `SAS Auto · Peugeot 208`) — **jamais l'immatriculation** (décision du 2026-09-09, Q-21 tranchée « non » : aucune plaque sur écran verrouillé). Les dates sont rendues en `Africa/Tunis`, format court français (`12 sept.`).
 
 | Gabarit | Corps (fr) | `data` |
 |---|---|---|
@@ -1333,7 +1336,7 @@ Chaque question indique le défaut appliqué en l'absence de réponse et ce qu'u
 | Q-07 | Valides-tu les valeurs de 8.4 (durées, seuils, essais) ? | Valeurs de 8.4 | Simple changement de `.env` ; les tests utilisent leurs propres valeurs |
 | Q-08 | Convention de saisie de la plaque série normale : quel groupe à gauche, quel groupe à droite dans le champ structuré ? Écrit-on `TU`, `TUN`, ou `تونس` dans le logiciel actuel ? Peux-tu fournir 20 immatriculations réelles (ou réalistes) couvrant les séries rencontrées, pour les vecteurs de test ? | Placeholder `123 تونس 4567` (ordre à confirmer), `TUN` → `TU` | La règle 9.1 ne change pas ; seuls l'interface et les vecteurs de test dépendent de la réponse |
 | Q-09 | La recherche par plaque doit-elle être partielle (ex. taper `4567` seulement) ? | **Exacte** après normalisation (conséquence du chiffrement) ; la liste des dossiers ouverts est courte et scannable | Partielle : ajouter une colonne `plate_group_hashes CHAR(64)[]` (hash de chaque groupe numérique) avec index GIN — à poser **dès la migration initiale** |
-| Q-10 | Le super admin peut-il créer un compte agent directement (sans passer par la demande) ? | **Non** en v1 (l'agent s'inscrit, l'admin valide) | Route `POST /admin/users`, statut `ACTIF` immédiat, mot de passe initial à définir |
+| Q-10 | Le super admin peut-il créer un compte agent directement (sans passer par la demande) ? | **Tranchée le 2026-09-09 : oui.** `POST /admin/users` crée un agent `ACTIF` avec mot de passe initial ; l'inscription + validation reste disponible | — |
 | Q-11 | Un badge + liste dans le back-office suffit-il pour « recevoir » les demandes de compte ? (E-mail et web push sont hors stack.) | **Oui** | E-mail : nouveau canal, nouvelle abstraction, serveur SMTP local |
 | Q-12 | Faut-il notifier le client d'un changement de règlement ? D'un changement d'applicabilité post-diagnostic ? | **Non** pour les deux | Ajouter les gabarits et déclencheurs ; trivial |
 | Q-13 | La fourchette de sortie est-elle obligatoire avant de quitter une étape (ex. `DEVIS`) ? Peut-on l'effacer ? | **Non obligatoire, non effaçable** | Garde supplémentaire sur `ADVANCE` (`RELEASE_WINDOW_REQUIRED`) |
@@ -1344,7 +1347,7 @@ Chaque question indique le défaut appliqué en l'absence de réponse et ce qu'u
 | Q-18 | Le client voit-il ses dossiers clos, et combien de temps ? | **Oui, sans limite** | Filtre de durée dans les DTO client |
 | Q-19 | Le client doit-il distinguer une correction admin d'une progression, et voir les commentaires ? | **Non** : types aplatis, aucun commentaire, aucun auteur | Exposer `transition_type` brut et/ou `comment` dans le DTO client |
 | Q-20 | Faut-il chiffrer aussi nom et prénom ? | **Non** (recherche partielle) | Chiffrement + perte de la recherche partielle par nom ; à poser dès la migration initiale |
-| Q-21 | La notification push doit-elle contenir la plaque dans le titre (visible sur écran verrouillé) ? | **Oui** (utile pour un client multi-véhicules) | Titre `SAS Auto` seul, plaque dans le corps |
+| Q-21 | La notification push doit-elle contenir la plaque dans le titre (visible sur écran verrouillé) ? | **Tranchée le 2026-09-09 : non.** Titre `SAS Auto · {marque modèle}` ; aucune plaque dans les notifications | — |
 | Q-22 | Push réel : disposes-tu d'un compte Expo/EAS, d'identifiants FCM, d'un compte Apple Developer ? Sur quelle plateforme veux-tu valider le push en v1 ? | Android sur development build | Sans ces prérequis, le push réel n'est pas testable ; `PUSH_PROVIDER=log` couvre tout le reste |
 | Q-23 | Faut-il un champ « notes internes » sur le dossier (ex. « attente pièce fournisseur ») ? | **Non** en v1 | Colonne `internal_notes TEXT` + historique ou non ; jamais exposée au client |
 | Q-24 | Faut-il stocker le VIN, le kilométrage, ou le nom de l'assureur/assistance (usage interne) ? | **Non** en v1 | Colonnes sur `vehicle` / `repair_order`, jamais exposées au client |

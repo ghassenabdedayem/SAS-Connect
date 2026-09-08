@@ -15,13 +15,16 @@ from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_exception_handlers
 from app.api.routers import (
+    admin,
     admin_customers,
     admin_users,
     auth_customer,
     auth_staff,
+    customers,
     dev,
     health,
     me,
+    repair_orders,
 )
 from app.core.config import Settings, check_startup_guards, get_settings
 from app.core.container import build_container
@@ -39,6 +42,9 @@ def build_api_router(settings: Settings) -> APIRouter:
     router.include_router(auth_staff.router)
     router.include_router(auth_customer.router)
     router.include_router(me.router)
+    router.include_router(repair_orders.router)
+    router.include_router(customers.router)
+    router.include_router(admin.router)
     router.include_router(admin_users.router)
     router.include_router(admin_customers.router)
     if settings.dev_otp_exposure_active:

@@ -9,9 +9,12 @@ from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.schemas.auth import UserView
+from app.api.schemas.auth import USERNAME_RE, UserView
 from app.api.schemas.common import AuthorRef, PageParams
+from app.api.schemas.orders import StaffUserCreateIn
+from app.core.config import Settings
 from app.core.errors import AppError, not_found
+from app.core.security import get_password_hasher
 from app.db.models import AppUser
 from app.domain.enums import RevocationReason, Role, UserStatus
 from app.services.tokens import revoke_all_for_user
@@ -50,6 +53,56 @@ async def list_users(
         )
     ).scalars()
     return list(rows), int(total or 0)
+
+
+async def create_agent(
+    session: AsyncSession,
+    *,
+    data: StaffUserCreateIn,
+    actor: AppUser,
+    settings: Settings,
+    now: datetime,
+) -> AppUser:
+    """Compte ``AGENT`` créé ``ACTIF`` par un super admin, validé par lui (Q-10)."""
+    username = data.username.strip().lower()
+    if not USERNAME_RE.match(username):
+        raise AppError(
+            "VALIDATION_ERROR",
+            "invalid username",
+            details={
+                "errors": [
+                    {"field": "username", "reason": "must match ^[a-z0-9][a-z0-9._-]{2,31}$"}
+                ]
+            },
+        )
+    if not settings.password_min_length <= len(data.password) <= settings.password_max_length:
+        raise AppError(
+            "VALIDATION_ERROR",
+            "password length out of bounds",
+            details={
+                "errors": [
+                    {
+                        "field": "password",
+                        "reason": f"between {settings.password_min_length} and "
+                        f"{settings.password_max_length} characters",
+                    }
+                ]
+            },
+        )
+    if await session.scalar(select(AppUser.id).where(AppUser.username == username)) is not None:
+        raise AppError("USERNAME_TAKEN", "username already exists")
+    user = AppUser(
+        username=username,
+        full_name=data.full_name.strip(),
+        password_hash=get_password_hasher(settings).hash(data.password),
+        role=Role.AGENT,
+        status=UserStatus.ACTIF,
+        validated_by_user_id=actor.id,
+        validated_at=now,
+    )
+    session.add(user)
+    await session.commit()
+    return user
 
 
 async def count_pending(session: AsyncSession) -> int:

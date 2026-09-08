@@ -113,8 +113,8 @@ def test_i18n_render_and_fallback(caplog: pytest.LogCaptureFixture) -> None:
     message = render("OTP_CODE", "fr", code="123456", ttl_minutes="5")
     assert "123456" in message.body and "5 minutes" in message.body
     assert message.title == ""
-    push = render("ORDER_READY", "ar", plate="123 TU 4567")
-    assert push.title == "SAS Auto · 123 TU 4567"
+    push = render("ORDER_READY", "ar", vehicle="Peugeot 208")
+    assert push.title == "SAS Auto · Peugeot 208"
     assert "i18n.language_fallback" in caplog.text
 
 
@@ -128,8 +128,8 @@ def test_container_wires_local_adapters_and_dev_store_only_when_active() -> None
     active = build_container(make_settings(dev_otp_exposure_enabled=True))
     assert active.dev_otp_store is not None
 
-    with pytest.raises(ConfigurationError, match="spec_BE_08"):
-        build_container(make_settings(push_provider="expo"))
+    expo = build_container(make_settings(push_provider="expo"))
+    assert expo.push_sender.provider_name == "EXPO"
     real = make_settings(
         pii_encryption_key=random_key(),
         lookup_hash_pepper=random_key(),

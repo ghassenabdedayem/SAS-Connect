@@ -6,11 +6,12 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 
-from app.api.deps import SessionDep, SuperAdminDep
+from app.api.deps import ContainerDep, SessionDep, SuperAdminDep
 from app.api.schemas.auth import UserView
 from app.api.schemas.common import Page, PageParams
+from app.api.schemas.orders import StaffUserCreateIn
 from app.domain.enums import UserStatus
 from app.services import admin_users
 
@@ -27,6 +28,17 @@ async def list_users(
     rows, total = await admin_users.list_users(session, statuses=status or [], page=page)
     items = [await admin_users.to_user_view(session, row) for row in rows]
     return Page(items=items, total=total, page=page.page, page_size=page.page_size)
+
+
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=UserView)
+async def create_user(
+    data: StaffUserCreateIn, session: SessionDep, container: ContainerDep, principal: SuperAdminDep
+) -> UserView:
+    """Création directe d'un agent actif (décision du 2026-09-09, Q-10)."""
+    user = await admin_users.create_agent(
+        session, data=data, actor=principal.user, settings=container.settings, now=datetime.now(UTC)
+    )
+    return await admin_users.to_user_view(session, user)
 
 
 @router.post("/{user_id}/validate", response_model=UserView)

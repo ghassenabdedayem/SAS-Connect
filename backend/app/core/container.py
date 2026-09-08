@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.adapters.dev_otp_store import DevOtpStore
 from app.adapters.env_key_provider import EnvKeyProvider
+from app.adapters.expo_push_sender import ExpoPushSender
 from app.adapters.log_push_sender import LogPushSender
 from app.adapters.log_sms_sender import LogSmsSender
 from app.core.config import ConfigurationError, Settings
@@ -51,9 +52,12 @@ def build_sms_sender(settings: Settings, dev_otp_store: DevOtpStore | None) -> S
 def build_push_sender(settings: Settings) -> PushSender:
     if settings.push_provider == "log":
         return LogPushSender()
-    raise ConfigurationError(
-        "PUSH_PROVIDER=expo is delivered in phase C (spec_BE_08); use PUSH_PROVIDER=log"
-    )
+    if settings.push_provider == "expo":
+        token = (
+            settings.expo_access_token.get_secret_value() if settings.expo_access_token else None
+        )
+        return ExpoPushSender(base_url=settings.expo_push_url, access_token=token)
+    raise ConfigurationError(f"PUSH_PROVIDER={settings.push_provider} is not implemented")
 
 
 def build_container(settings: Settings) -> Container:

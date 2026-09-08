@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     sms_provider: Literal["log"] = "log"
     push_provider: Literal["expo", "log"] = "expo"
     expo_access_token: SecretStr | None = None
+    expo_push_url: str = "https://exp.host/--/api/v2/push"
+    # Repli SMS quand le client n'a aucun appareil push (décision du 2026-09-09, SPECS §11.1).
+    notification_sms_fallback_enabled: bool = True
 
     # --- Exposition OTP en développement (SPECS §10.4) ---------------------------------------
     dev_otp_exposure_enabled: bool = False
