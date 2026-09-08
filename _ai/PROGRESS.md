@@ -29,6 +29,42 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-08 — spec_BE_04 (partie « abstractions », bloc 4 du prompt B) — Fait
+
+**Fait**
+- Ports (`app/ports/`) : `KeyProvider` (`KeyPurpose` : PII_ENCRYPTION, LOOKUP_PEPPER, OTP_PEPPER, JWT_SIGNING), `SmsSender` (`SmsMessage` avec `variables`, `SmsResult`), `PushSender` (`PushMessage`, `PushResult`, `send_batch`, `check_receipts`) — conformes à SPECS §10.1–10.3.
+- Adaptateurs locaux (`app/adapters/`) : `EnvKeyProvider` (base64, longueurs vérifiées, refus au démarrage), `LogSmsSender` (une ligne de log, destinataire masqué, jamais le corps), `LogPushSender`, `DevOtpStore` (mémoire, borné à 100, expiration, `repr` sans code).
+- Catalogue `app/i18n/fr.json` (gabarits SPECS §11.2, libellés statut/règlement) et `render()` avec repli `fr`.
+- `app/core/container.py` : assemblage unique selon la configuration ; `DevOtpStore` instancié **seulement** si `APP_ENV=local` et `DEV_OTP_EXPOSURE_ENABLED=true` ; `PUSH_PROVIDER=expo` refusé avec message explicite (livré en phase C).
+
+**Vérification**
+- `tests/unit/test_adapters.py` : clés valides/invalides, éviction et expiration du store, **aucun code ni numéro en clair dans les enregistrements de log du `LogSmsSender`**, repli i18n, câblage du conteneur.
+
+**Écarts par rapport à SPECS.md**
+- `SmsMessage.variables` ajouté au contrat (SPECS §10.2 ne le mentionne pas) : nécessaire pour que `LogSmsSender` alimente le `DevOtpStore` sans analyser le corps du message.
+- `ExpoPushSender` non livré ici (hors périmètre B, spec_BE_08) ; `.env.example` fixe `PUSH_PROVIDER=log` en attendant.
+
+---
+
+## 2026-09-08 — spec_BE_03_domaine — Fait
+
+**Fait**
+- `app/domain/normalization.py` : `normalize_plate` (NFKC, chiffres arabes, تونس→TU, TUN→TU, séparateurs supprimés, 2..20 caractères, un chiffre minimum, **aucune regex stricte**), `normalize_phone` (E.164, saisie locale à 8 chiffres, `00` → `+`), masques `+216*****456` / `12***`.
+- `app/domain/crypto.py` : `FieldCipher` AES-256-GCM (nonce aléatoire, AAD `table.colonne`, format `v1.<nonce>.<ct>`), `blind_index` HMAC-SHA256 à pepper avec séparation de domaine, `hash_otp`/`verify_otp` liés au challenge et en temps constant, jetons de rafraîchissement.
+- `app/domain/money.py` : `to_money` (Decimal, 0.001, arrondi commercial, `TypeError` sur virgule flottante), `format_money`.
+- `app/domain/workflow.py` : machine à états complète (tables 6.4, 6.6, 6.7, 6.8, 6.9 de SPECS), `OrderState` avec invariants, `next_applicable`, `advance`, `correct_status`, `close_order`, `cancel_order`, `set_applicability`, `change_payment_status`, `set_release_window`, `compute_step_states`, `is_late`. Aucun import de FastAPI, SQLAlchemy ni configuration.
+- `app/db/pii.py` + propriétés `Customer.phone` / `Vehicle.plate` : seul point de contact avec les colonnes chiffrées.
+
+**Vérification**
+- `uv run pytest tests/unit -q` → `278 passed` avant `test_pii.py`, puis suite complète `299 passed` avec les blocs 3 et 4.
+- `test_workflow.py` : matrice 6.5 paramétrée (24 cas × 2 rôles), correction admin 9×9 cibles, refus par rôle (`FORBIDDEN`), dossier clos, `STALE_STATE`, commentaires obligatoires, applicabilité (verrou agent, étape atteinte, `NO_CHANGE`), règlement (retour arrière super admin uniquement, autorisé sur dossier clos), fourchette, états d'affichage (restitué / annulé).
+- `scripts/check_no_float.py` → OK. `mypy --strict` → OK.
+
+**Écarts par rapport à SPECS.md**
+- Aucun. (Q-08 : `TUN` → `TU` appliqué par défaut, réversible en une ligne.)
+
+---
+
 ## 2026-09-08 — spec_BE_02_schema — Fait
 
 **Fait**

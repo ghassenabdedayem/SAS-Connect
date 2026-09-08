@@ -1,0 +1,47 @@
+{
+  "templates": {
+    "OTP_CODE": {
+      "body": "SAS Auto : votre code de connexion est {code}. Valable {ttl_minutes} minutes. Ne le communiquez à personne."
+    },
+    "ORDER_CREATED": {
+      "title": "SAS Auto · {plate}",
+      "body": "Votre véhicule est pris en charge. Dossier {reference}."
+    },
+    "STATUS_CHANGED": {
+      "title": "SAS Auto · {plate}",
+      "body": "Avancement mis à jour : {status_label}."
+    },
+    "ORDER_READY": {
+      "title": "SAS Auto · {plate}",
+      "body": "Votre véhicule est prêt. Vous pouvez venir le récupérer."
+    },
+    "RELEASE_WINDOW_CHANGED": {
+      "title": "SAS Auto · {plate}",
+      "body": "Nouvelle estimation de sortie : {window}."
+    },
+    "ORDER_CLOSED": {
+      "title": "SAS Auto · {plate}",
+      "body": "Dossier {reference} clôturé. Merci de votre confiance."
+    },
+    "ORDER_CANCELLED": {
+      "title": "SAS Auto · {plate}",
+      "body": "Dossier {reference} clôturé. Contactez l'atelier pour plus d'informations."
+    }
+  },
+  "status": {
+    "DIAGNOSTIC": "Diagnostic",
+    "DEVIS": "Devis",
+    "COMMANDE_PIECES": "Commande des pièces",
+    "TOLERIE": "Tôlerie",
+    "PEINTURE": "Peinture",
+    "MECANIQUE_ELECTRIQUE": "Mécanique / électricité",
+    "CONTROLE_QUALITE": "Contrôle qualité",
+    "LAVAGE": "Lavage",
+    "PRETE": "Prête"
+  },
+  "payment": {
+    "NON_REGLE": "Non réglé",
+    "ACOMPTE_VERSE": "Acompte versé",
+    "REGLE": "Réglé"
+  }
+}
