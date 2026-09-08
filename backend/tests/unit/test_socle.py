@@ -72,6 +72,22 @@ def test_docs_disabled_in_production() -> None:
     assert production.docs_enabled is False
 
 
+def test_masking_filter_hides_query_parameters_in_access_logs() -> None:
+    """Le journal d'accès uvicorn contient le chemin complet : `/_dev/otp?phone=…` est masqué."""
+    record = logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        __file__,
+        1,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", "GET", "/api/v1/_dev/otp?phone=20123456&x=1", "1.1", 200),
+        None,
+    )
+    MaskingFilter().filter(record)
+    assert "20123456" not in record.getMessage()
+    assert "phone=***&x=1" in record.getMessage()
+
+
 def test_masking_filter_hides_sensitive_extra_fields() -> None:
     record = logging.LogRecord("t", logging.INFO, __file__, 1, "msg", None, None)
     record.code = "123456"

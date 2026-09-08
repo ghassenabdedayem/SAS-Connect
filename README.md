@@ -76,6 +76,10 @@ curl -X POST localhost:8000/api/v1/auth/customer/otp/verify -H "Content-Type: ap
 `make dev-otp` n'existe qu'en local (`APP_ENV=local` + `DEV_OTP_EXPOSURE_ENABLED=true`) ; toute autre
 configuration refuse le démarrage de l'application.
 
+Sous Windows, `scripts/recette_phase_b.ps1` rejoue l'ensemble du parcours (agent, validation, OTP,
+rate limiting, révocation) contre l'API locale et affiche les codes HTTP obtenus ; la liste des
+douze critères de recette et leur reproduction est dans [_ai/PROGRESS.md](_ai/PROGRESS.md).
+
 ## Configuration
 
 Tout passe par `.env` à la racine (lu par Docker Compose et par le backend). `.env.example` contient

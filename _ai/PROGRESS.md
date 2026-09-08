@@ -29,6 +29,29 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-08 — Recette phase B — 12 critères d'acceptation
+
+Environnement : Windows 11, Docker Desktop (PostgreSQL 17 dans `sasconnect-db`), uv 0.12, Python 3.12, aucun `make` (équivalents `uv run` du README). Suite automatisée : `uv run pytest -q` → **334 tests verts** (unitaires + intégration sur PostgreSQL réel) ; `ruff`, `mypy --strict`, `scripts/check_no_float.py` sans erreur. Sept commits atomiques (`git log --oneline`).
+
+| # | Critère | Reproduction | Observé |
+|---|---|---|---|
+| 1 | Migrations depuis une base vide, en une chaîne | `docker compose up -d db` puis `cd backend; uv run alembic upgrade head` (base vide) ; ou `uv run alembic downgrade base; uv run alembic upgrade head` | `Running upgrade -> 0001` ; `alembic check` → « No new upgrade operations detected » ; le harnais de test rejoue `downgrade base` + `upgrade head` à chaque session |
+| 2 | `make test` vert | `cd backend; uv run pytest -q` | `334 passed in ~17 s` |
+| 3 | Super admin initial par un mécanisme documenté | `$env:SASCONNECT_SUPERADMIN_PASSWORD='…'; uv run python -m app.cli.create_superadmin --username admin --full-name "Gérant"` (sinon saisie masquée au terminal) | `Super admin 'admin' créé (id f545af79-…)` ; second appel → `L'identifiant 'admin' existe déjà.` (code 1). Aucun mot de passe dans le code ni dans le dépôt |
+| 4 | Super admin → compte agent → validation → connexion agent | `scripts/recette_phase_b.ps1` (ou les `curl` du README) | `register agent1` 201 `EN_ATTENTE_VALIDATION` ; `login admin` 200 ; `GET /admin/users?status=EN_ATTENTE_VALIDATION` 200 (1 élément) ; `validate` 200 `ACTIF` ; `login agent1` 200 ; `agent1 GET /admin/users` 403 |
+| 5 | Agent non validé refusé | `login agent1` avant validation | HTTP 403 `ACCOUNT_NOT_ACTIVE` (`details.status = EN_ATTENTE_VALIDATION`) ; test `test_pending_account_cannot_login_even_with_right_password` |
+| 6 | Client fictif inséré manuellement, authentification bout en bout | `uv run python -m app.cli.create_customer --author admin --first-name Amine --last-name "Ben Salah" --phone 20123456 --plate "123 TU 4567" --make Peugeot --model 208` puis `otp/request` 202 → `GET /_dev/otp?phone=20123456` 200 `{"code":"519598"}` → `otp/verify` 200 (access + refresh + device_id) → `PUT /me/device` 204 | Observé tel quel ; rejeu du même code → 401 |
+| 7 | Rate limiting bloquant, envoi et vérification | Même numéro : 4e `otp/request` en 15 min → 429, `Retry-After: 900` ; 16e `otp/verify` → 429 (statuts observés `401×11, 429×5` après 4 vérifications préalables) ; par IP : tests `test_send_rate_limit_per_ip_counts_unknown_plates`, `test_verify_rate_limit_per_ip` | En base : `otp_attempt` = SEND ISSUED 4 / RATE_LIMITED 7, VERIFY WRONG_CODE 7 / LOCKED 7 / RATE_LIMITED 5 / SUCCESS 1 |
+| 8 | Plaque inexistante ≡ plaque existante + mauvais téléphone | Trois `otp/request` (connue, plaque inconnue, mauvais téléphone) | Trois fois HTTP 202 `{"message_key":"auth.otp.sent_if_match"}` ; corps identiques hors `request_id` (`True` dans le script) ; en base : 2 challenges fantômes (`matched = f`) sur 3, un seul SMS journalisé. Côté vérification : test `test_all_verification_failures_share_one_error` (aucun challenge / fantôme / mauvais code / expiré → même 401) |
+| 9 | Révocation déconnecte tous les appareils | `POST /admin/customers/<id>/revoke-access` (super admin) | 204 ; `PUT /me/device` → 401 ; `refresh` → 401 ; `customer_device.revoked_reason = ADMIN_RESET`, `push_token` effacé ; test à deux appareils `test_admin_revoke_access_disconnects_all_devices` |
+| 10 | Téléphone, plaque, OTP illisibles en SQL | `docker exec sasconnect-db psql -U sasconnect_owner -d sasconnect -c "select phone_encrypted, phone_hash from customer" -c "select plate_encrypted, plate_hash from vehicle" -c "select code_hash from otp_challenge"` | `phone_encrypted = v1.9qvUIWaxhWzLbCXM.fftHBZ…` ; `plate_encrypted = v1.lc3qrFvyUheQ4Vik.lF_kYV…` ; hash 64 hex ; `code_hash` 64 hex ; `password_hash = $argon2id$v=19$m=65536,t=3,p=1$…` ; test `test_pii_and_otp_are_unreadable_in_database_and_logs` |
+| 11 | Aucun code OTP dans les logs | Grep du fichier de sortie uvicorn après le parcours complet (52 lignes) | `code present : False` ; `+21620123456 present : False` ; ligne SMS : `sms.simulated to_masked=+216*****456 template=OTP_CODE notification_log_id=…`. **Défaut trouvé et corrigé** : la ligne d'accès uvicorn de `GET /_dev/otp?phone=20123456` exposait le numéro en clair ; le filtre de logs masque désormais les paramètres `phone`, `plate`, `code`, `token` des URL (test `test_masking_filter_hides_query_parameters_in_access_logs`) |
+| 12 | `_ai/ARCHITECTURE.md` et `_ai/PROGRESS.md` à jour | Ce fichier, `ARCHITECTURE.md`, `SPECS_INDEX.md`, `PROJECT_STRUCTURE.md` | Réécrits à l'état réel à la fin de la phase |
+
+Nettoyage après recette : le parcours laisse dans `sasconnect` un super admin `admin`, un agent `agent1`, un client et son véhicule, des challenges OTP et des tentatives. `docker compose down -v` puis `docker compose up -d db` + `alembic upgrade head` remettent une base vierge.
+
+---
+
 ## 2026-09-08 — spec_BE_05_auth_client — Fait
 
 **Fait**

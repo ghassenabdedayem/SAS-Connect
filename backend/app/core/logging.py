@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 from datetime import UTC, datetime
@@ -43,8 +44,17 @@ _STANDARD_ATTRS = frozenset(
 MASK = "***"
 
 
+_QUERY_PARAM_MASK = re.compile(r"(?i)\b(phone|plate|code|token)=[^&\s\"']+")
+
+
+def _mask_text(value: str) -> str:
+    """Masque les paramètres de requête sensibles (ex. journal d'accès uvicorn de ``/_dev/otp``)."""
+    return _QUERY_PARAM_MASK.sub(lambda m: f"{m.group(1)}={MASK}", value)
+
+
 class MaskingFilter(logging.Filter):
-    """Remplace par ``***`` toute valeur d'attribut ``extra`` dont le nom est sensible."""
+    """Remplace par ``***`` toute valeur d'attribut ``extra`` dont le nom est sensible, et les
+    paramètres de requête sensibles dans les messages et leurs arguments."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         for key in list(record.__dict__.keys()):
@@ -52,10 +62,19 @@ class MaskingFilter(logging.Filter):
                 setattr(record, key, MASK)
         if isinstance(record.args, dict):
             record.args = {
-                k: (MASK if str(k).lower() in SENSITIVE_KEYS else v) for k, v in record.args.items()
+                k: (MASK if str(k).lower() in SENSITIVE_KEYS else _mask_any(v))
+                for k, v in record.args.items()
             }
+        elif isinstance(record.args, tuple):
+            record.args = tuple(_mask_any(v) for v in record.args)
+        if isinstance(record.msg, str):
+            record.msg = _mask_text(record.msg)
         record.request_id = request_id_var.get()
         return True
+
+
+def _mask_any(value: Any) -> Any:
+    return _mask_text(value) if isinstance(value, str) else value
 
 
 def _extra_fields(record: logging.LogRecord) -> dict[str, Any]:
