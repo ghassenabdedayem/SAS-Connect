@@ -29,6 +29,24 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-08 — spec_BE_05_auth_client — Fait
+
+**Fait**
+- `app/services/auth_customer.py` : `request_otp` (SPECS §8.2 étape 1 : normalisation, hash, 4 règles de rate limiting SEND, cooldown silencieux 202, **challenge fantôme** quand le couple est inconnu, code jamais stocké en clair, SMS planifié en `BackgroundTask` après commit, journal `notification_log` mis à jour par la tâche), `verify_otp` (étape 2 : 2 règles VERIFY, un seul code d'erreur `INVALID_OR_EXPIRED_CODE` pour tous les échecs, verrou après N essais, usage unique, création d'un `customer_device` par connexion), `refresh` (rotation, réutilisation → appareil révoqué), `logout` (idempotent), `update_device` (jeton push unique par appareil actif), `revoke_access` (sessions + appareils + challenges en cours).
+- Routeurs : `/auth/customer/otp/request|verify`, `/auth/customer/refresh|logout`, `PUT /me/device`, `POST /admin/customers/{id}/revoke-access`, `GET /_dev/otp` (monté **uniquement** si `APP_ENV=local` et `DEV_OTP_EXPOSURE_ENABLED=true`).
+- CLI `app/cli/create_customer.py` : insertion manuelle d'un client + véhicule via les propriétés chiffrantes (outil de développement, critère 6).
+
+**Vérification**
+- `tests/integration/test_auth_customer.py` (20 tests) : 202 identique pour plaque connue / inconnue / mauvais téléphone (corps égal, 2 fantômes sur 3 challenges, un seul SMS journalisé) ; **401 identique** pour aucun challenge / fantôme / mauvais code / expiré ; parcours complet avec `/_dev/otp` puis `PUT /me/device` ; code à usage unique ; cooldown conserve le premier code ; appareils indépendants ; verrou après 5 essais ; limites d'envoi par numéro **et** par IP (plaques inconnues comptées), limites de vérification par numéro **et** par IP ; rotation + réutilisation révoque l'appareil ; **réinitialisation admin déconnecte tous les appareils** ; jeton staff refusé sur `/me`, agent refusé sur revoke-access, jeton forgé pour un appareil inconnu refusé ; 422 sur saisie non normalisable ; **lecture SQL directe : téléphone, plaque et code illisibles** ; **aucun code, numéro ni jeton d'accès dans les logs capturés** ; `/_dev/otp` absent (404) quand l'exposition est désactivée ; démarrage refusé hors `local`.
+
+**Écarts par rapport à SPECS.md**
+- Aucun.
+
+**Expansion signalée**
+- CLI `create_customer` (outil de développement) : nécessaire pour le critère 6 en l'absence des routes métier (phase C). Aucune route métier n'a été ajoutée.
+
+---
+
 ## 2026-09-08 — spec_BE_04_auth_staff — Fait
 
 **Fait**

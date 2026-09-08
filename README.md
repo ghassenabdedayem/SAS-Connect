@@ -47,6 +47,35 @@ Toutes les commandes backend s'exécutent depuis `backend/` avec `uv run`.
 
 Sous PowerShell, remplacer `curl` par `curl.exe` (l'alias `curl` de PowerShell est `Invoke-WebRequest`).
 
+## Parcours de test manuel (phase B)
+
+Après `make up` et `make migrate`, avec l'API lancée (`make dev`) :
+
+```
+# 1. Premier super admin (mot de passe demandé au terminal, ou via SASCONNECT_SUPERADMIN_PASSWORD)
+make create-superadmin username=admin full_name="Gérant"
+
+# 2. Un agent demande un compte, le super admin le valide
+curl -X POST localhost:8000/api/v1/auth/staff/register -H "Content-Type: application/json" \
+     -d '{"username":"agent1","password":"MotDePasse-Solide-2026","full_name":"Agent Un"}'
+curl -X POST localhost:8000/api/v1/auth/staff/login -H "Content-Type: application/json" \
+     -d '{"username":"admin","password":"<mot de passe>"}'          # → access_token + cookie
+curl -X POST localhost:8000/api/v1/admin/users/<id agent>/validate -H "Authorization: Bearer <access_token>"
+
+# 3. Un client fictif et son véhicule (outil de développement)
+make dev-customer author=admin first_name=Amine last_name="Ben Salah" phone=20123456 plate="123 TU 4567" make=Peugeot model=208
+
+# 4. Connexion client : plaque + téléphone → code lu par le mécanisme de développement → jetons
+curl -X POST localhost:8000/api/v1/auth/customer/otp/request -H "Content-Type: application/json" \
+     -d '{"plate":"123 TU 4567","phone":"20 123 456"}'                # → 202, toujours
+make dev-otp phone=20123456                                            # → {"code":"123456",...}
+curl -X POST localhost:8000/api/v1/auth/customer/otp/verify -H "Content-Type: application/json" \
+     -d '{"plate":"123 TU 4567","phone":"20 123 456","code":"123456","device":{"platform":"ANDROID"}}'
+```
+
+`make dev-otp` n'existe qu'en local (`APP_ENV=local` + `DEV_OTP_EXPOSURE_ENABLED=true`) ; toute autre
+configuration refuse le démarrage de l'application.
+
 ## Configuration
 
 Tout passe par `.env` à la racine (lu par Docker Compose et par le backend). `.env.example` contient

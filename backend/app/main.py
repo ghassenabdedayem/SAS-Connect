@@ -14,7 +14,15 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_exception_handlers
-from app.api.routers import admin_users, auth_staff, health
+from app.api.routers import (
+    admin_customers,
+    admin_users,
+    auth_customer,
+    auth_staff,
+    dev,
+    health,
+    me,
+)
 from app.core.config import Settings, check_startup_guards, get_settings
 from app.core.container import build_container
 from app.core.logging import configure_logging
@@ -29,7 +37,13 @@ def build_api_router(settings: Settings) -> APIRouter:
     router = APIRouter()
     router.include_router(health.router)
     router.include_router(auth_staff.router)
+    router.include_router(auth_customer.router)
+    router.include_router(me.router)
     router.include_router(admin_users.router)
+    router.include_router(admin_customers.router)
+    if settings.dev_otp_exposure_active:
+        # SPECS §7.7 / §10.4 : jamais monté hors APP_ENV=local + DEV_OTP_EXPOSURE_ENABLED=true.
+        router.include_router(dev.router)
     return router
 
 
