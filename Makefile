@@ -2,10 +2,12 @@
 # Chaque cible a un équivalent direct documenté dans README.md (utile sans GNU Make).
 
 .PHONY: init up down logs dev migrate migration migrate-check seed test lint gen-keys \
-        create-superadmin dev-customer dev-otp check-push-receipts
+        create-superadmin dev-customer dev-otp check-push-receipts openapi openapi-check \
+        api-client purge-auth-data web mobile
 
 BACKEND = cd backend && uv run
 API_URL ?= http://localhost:8000
+older_than ?= 90d
 
 init:
 	uv run --no-project python scripts/init_env.py
@@ -32,7 +34,20 @@ migrate-check:
 	$(BACKEND) alembic check
 
 seed:
-	@echo "seed : livré en phase C (spec_BE_10)"
+	$(BACKEND) python -m app.cli.seed
+
+openapi:
+	$(BACKEND) python -m app.cli.export_openapi
+
+openapi-check:
+	$(BACKEND) python -m app.cli.export_openapi --check
+
+# Client TypeScript partagé (web + mobile), régénéré uniquement sur action explicite.
+api-client: openapi
+	cd shared/api && npm install && npm run generate
+
+purge-auth-data:
+	$(BACKEND) python -m app.cli.purge_auth_data --older-than $(older_than)
 
 test:
 	$(BACKEND) pytest -q
@@ -56,4 +71,4 @@ dev-otp:
 	curl -s "$(API_URL)/api/v1/_dev/otp?phone=$(phone)"
 
 check-push-receipts:
-	@echo "check-push-receipts : livré en phase C (spec_BE_08)"
+	$(BACKEND) python -m app.cli.check_push_receipts

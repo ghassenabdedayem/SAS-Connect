@@ -29,6 +29,32 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-09 — Phase C, bloc 1–3 : API métier, OpenAPI, notifications — Fait
+
+**Décisions prises avec le propriétaire (2026-09-09, répercutées dans SPECS.md)**
+- Repli SMS pour les notifications quand le client n'a aucun appareil push (`NOTIFICATION_SMS_FALLBACK_ENABLED`, défaut `true`) — SPECS §11.1 amendé.
+- Titre des push : `SAS Auto · {marque modèle}`, jamais la plaque — Q-21 tranchée « non ».
+- `POST /admin/users` : création directe d'un agent actif par le super admin — Q-10 tranchée « oui ».
+- Node.js absent de la machine : installé par le propriétaire ; frontends et génération du client TS attendent sa disponibilité.
+
+**Fait**
+- Schémas `app/api/schemas/orders.py` : entrées (création client/véhicule/dossier, actions), vues staff (`RepairOrderSummary/Detail`, fiches), **vues client sans auteur, commentaire ni téléphone** (`CustomerOrderDetail`, types de transition aplatis en `CHANGEMENT`).
+- Services : `references` (compteur annuel atomique `AAAA-NNNN`), `clock` (`Africa/Tunis` via `tzdata`), `customers` (fiches, recherche unifiée téléphone exact / plaque exacte / nom partiel sans accents), `repair_orders` (création transactionnelle §7.5.2, listes filtrées/triées, fiches, présentation), `workflow_actions` (**chaque action passe par `app.domain.workflow` puis écrit l'historique**, verrou `FOR UPDATE`, `expected_status`), `admin_users.create_agent`, `notifications` (déclenchement post-commit en `BackgroundTask`, une ligne `notification_log` par appareil push, repli SMS, mise à jour des résultats, `DeviceNotRegistered` → jeton effacé, journal filtrable, reçus).
+- Routeurs : `/repair-orders` (liste, création, détail, advance, applicability, release-window, payment-status, close), `/customers`, `/vehicles`, `/admin` (overview, correct-status, cancel, notifications), `/admin/users` (POST), `/me` (profil, véhicules, dossiers, appareil).
+- `ExpoPushSender` réel (`httpx`, lots de 100, tickets, reçus, `NETWORK_ERROR`), CLI `check_push_receipts`, `PUSH_PROVIDER=expo` câblé.
+- Export OpenAPI (`make openapi` → `shared/api/openapi.json`, `--check`), paquet `shared/api` (`openapi-typescript` + `openapi-fetch`, MIT) — génération TS à lancer quand Node est disponible.
+
+**Vérification**
+- `tests/integration/test_orders_api.py` (11 tests) : création (référence, étapes, historiques), refus (`VEHICLE_HAS_OPEN_ORDER`, `DUPLICATE_PLATE`, `STEP_NOT_CONDITIONAL`, 401), recherche (téléphone local/E.164, plaque en arabe, nom sans accent), filtres statut/retard, tri, progression sautant les étapes non applicables, `STALE_STATE`, `ALREADY_AT_LAST_STEP`, applicabilité par rôle (403 agent hors diagnostic, 422 sans commentaire admin), fourchette (422, `NO_CHANGE`), règlement (retour arrière réservé à l'admin), clôture/correction/annulation (403 agent, 422 sans commentaire, `CORRECTION_ADMIN` distinct, dossier figé sauf règlement), vue d'ensemble (403 agent), `POST /admin/users`, fiches client/véhicule, réaffectation admin uniquement, **historique jamais réécrit**.
+- `tests/integration/test_me_and_notifications.py` (4 tests) : client ne voit que ses données (404 ailleurs), **aucune clé interne dans la sérialisation client** (auteur, commentaire, téléphone, coût…), jeton staff refusé sur `/me`, jeton client refusé sur routes staff ; SMS de repli sans appareil, un push par appareil, aucune notification sur le règlement, contenu sans plaque, panne du push → action métier réussie et ligne `FAILED`, `DeviceNotRegistered` → jeton effacé sans révoquer l'appareil.
+- `tests/unit/test_expo_push_sender.py` (3 tests) : tickets, erreur réseau, reçus.
+
+**Écarts / expansions signalés**
+- Dépendance `tzdata` (Apache-2.0) ajoutée : Windows n'a pas de base IANA système.
+- `shared/api/` : répertoire absent de l'arborescence SPECS §11 ; imposé par le bloc 2 du prompt C (client partagé).
+
+---
+
 ## 2026-09-08 — Recette phase B — 12 critères d'acceptation
 
 Environnement : Windows 11, Docker Desktop (PostgreSQL 17 dans `sasconnect-db`), uv 0.12, Python 3.12, aucun `make` (équivalents `uv run` du README). Suite automatisée : `uv run pytest -q` → **334 tests verts** (unitaires + intégration sur PostgreSQL réel) ; `ruff`, `mypy --strict`, `scripts/check_no_float.py` sans erreur. Sept commits atomiques (`git log --oneline`).
