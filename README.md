@@ -1,0 +1,74 @@
+# SAS-Connect
+
+Suivi de réparation automobile pour les clients de SAS Auto (Sfax). Spécification de référence :
+[SPECS.md](SPECS.md). Instructions pour les agents de code : [CLAUDE.md](CLAUDE.md). État du projet :
+[_ai/PROGRESS.md](_ai/PROGRESS.md).
+
+## Prérequis
+
+| Outil | Version | Rôle |
+|---|---|---|
+| Docker Desktop (ou Docker Engine + Compose v2) | ≥ 24 | PostgreSQL 17 |
+| uv | ≥ 0.4 | Environnement Python et exécution des commandes backend |
+| Python | 3.12 (installé par uv si absent) | Backend |
+| GNU Make | optionnel | Raccourcis ; chaque cible a son équivalent ci-dessous |
+
+Node.js et Expo ne sont nécessaires qu'à partir de la phase C (frontends).
+
+## Démarrage en local
+
+```
+make init        # copie .env.example vers .env (valeurs de démonstration)
+make up          # PostgreSQL dans Docker (crée aussi la base de test sasconnect_test)
+make migrate     # applique les migrations Alembic
+make create-superadmin username=admin full_name="Gérant"   # mot de passe demandé au terminal
+make dev         # API sur http://localhost:8000 (documentation : /api/v1/docs)
+make test        # tests backend (base réelle sasconnect_test)
+make lint        # ruff, mypy, interdiction de float dans le domaine
+```
+
+### Équivalents sans `make`
+
+Toutes les commandes backend s'exécutent depuis `backend/` avec `uv run`.
+
+| Cible | Commande |
+|---|---|
+| `init` | `uv run --no-project python scripts/init_env.py` (depuis la racine) |
+| `up` / `down` | `docker compose up -d db` / `docker compose down` |
+| `migrate` | `uv run alembic upgrade head` |
+| `migrate-check` | `uv run alembic check` |
+| `dev` | `uv run uvicorn app.main:create_app --factory --reload --host 0.0.0.0 --port 8000` |
+| `test` | `uv run pytest -q` |
+| `lint` | `uv run ruff check .` ; `uv run ruff format --check .` ; `uv run mypy` ; `uv run python ../scripts/check_no_float.py` |
+| `gen-keys` | `uv run python -m app.cli.gen_keys` |
+| `create-superadmin` | `uv run python -m app.cli.create_superadmin --username admin --full-name "Gérant"` |
+| `dev-customer` | `uv run python -m app.cli.create_customer --author admin --first-name … --last-name … --phone … --plate … --make … --model …` |
+| `dev-otp` | `curl "http://localhost:8000/api/v1/_dev/otp?phone=+21620000001"` |
+
+Sous PowerShell, remplacer `curl` par `curl.exe` (l'alias `curl` de PowerShell est `Invoke-WebRequest`).
+
+## Configuration
+
+Tout passe par `.env` à la racine (lu par Docker Compose et par le backend). `.env.example` contient
+des valeurs **de démonstration**, refusées par l'application si `APP_ENV=production`
+([SPECS.md §10.4](SPECS.md)). Pour des clés réelles : `make gen-keys`.
+
+Variables notables :
+
+| Variable | Rôle |
+|---|---|
+| `APP_ENV` | `local` en développement. `DEV_OTP_EXPOSURE_ENABLED=true` n'est accepté qu'avec `local`. |
+| `DATABASE_URL` | Rôle applicatif `sasconnect_app` (sans `DELETE`, sans `UPDATE` sur l'historique). |
+| `MIGRATION_DATABASE_URL` | Rôle propriétaire `sasconnect_owner` (Alembic, commandes d'administration). |
+| `DEV_OTP_EXPOSURE_ENABLED` | Expose le dernier code OTP sur `GET /api/v1/_dev/otp?phone=…` (développement uniquement). |
+
+## Structure
+
+```
+backend/     API FastAPI, domaine, migrations, tests   (phase B)
+web/         Back-office React                          (phase C)
+mobile/      Application client Expo                    (phase C)
+_ai/         Architecture, index des specs, structure, journal d'avancement
+```
+
+Licence propriétaire, tous droits réservés.

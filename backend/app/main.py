@@ -1,0 +1,66 @@
+"""Fabrique de l'application FastAPI.
+
+Démarrage : ``uvicorn app.main:create_app --factory``. Les gardes-fous de configuration
+(SPECS §10.4) s'exécutent avant l'ouverture du port ; une configuration invalide lève
+:class:`ConfigurationError` et l'application ne démarre pas.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import APIRouter, FastAPI
+
+from app.api.errors import register_exception_handlers
+from app.api.routers import health
+from app.core.config import Settings, check_startup_guards, get_settings
+from app.core.container import build_container
+from app.core.logging import configure_logging
+from app.core.request_id import RequestIdMiddleware
+
+logger = logging.getLogger(__name__)
+
+API_PREFIX = "/api/v1"
+
+
+def build_api_router(settings: Settings) -> APIRouter:
+    router = APIRouter()
+    router.include_router(health.router)
+    return router
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    warnings = check_startup_guards(settings)
+    configure_logging(settings)
+    for warning in warnings:
+        logger.warning(warning)
+
+    container = build_container(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        logger.info(
+            "application started",
+            extra={"app_env": settings.app_env.value, "version": settings.app_version},
+        )
+        try:
+            yield
+        finally:
+            await container.engine.dispose()
+
+    app = FastAPI(
+        title="SAS-Connect API",
+        version=settings.app_version,
+        docs_url=f"{API_PREFIX}/docs" if settings.docs_enabled else None,
+        redoc_url=None,
+        openapi_url=f"{API_PREFIX}/openapi.json" if settings.docs_enabled else None,
+        lifespan=lifespan,
+    )
+    app.state.container = container
+    app.add_middleware(RequestIdMiddleware)
+    register_exception_handlers(app)
+    app.include_router(build_api_router(settings), prefix=API_PREFIX)
+    return app
