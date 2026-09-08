@@ -10,7 +10,9 @@ import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import httpx
 import pytest
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
     AsyncEngine,
@@ -18,6 +20,11 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+
+from app.api.deps import get_session
+from app.core.config import Settings
+from app.main import create_app
+from tests.settings_factory import make_settings
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 
@@ -109,3 +116,53 @@ async def session(
 ) -> AsyncIterator[AsyncSession]:
     async with session_factory() as session:
         yield session
+
+
+# --- Application HTTP -----------------------------------------------------------------------
+
+
+@pytest.fixture
+def app_settings() -> Settings:
+    return make_settings(
+        database_url=TEST_DATABASE_URL,
+        migration_database_url=TEST_MIGRATION_DATABASE_URL,
+        dev_otp_exposure_enabled=True,
+        # Argon2 allégé pour les tests ; les défauts de production restent dans Settings.
+        argon2_time_cost=1,
+        argon2_memory_kib=8192,
+        argon2_parallelism=1,
+        otp_send_limit_per_phone_15m=3,
+        otp_send_limit_per_ip_15m=10,
+        otp_verify_limit_per_phone_15m=15,
+        staff_login_limit_per_user_15m=5,
+    )
+
+
+@pytest.fixture
+def app(
+    app_settings: Settings,
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+) -> FastAPI:
+    application = create_app(app_settings)
+
+    async def _override_session() -> AsyncIterator[AsyncSession]:
+        yield session
+
+    application.dependency_overrides[get_session] = _override_session
+    # Les tâches d'arrière-plan (envoi post-commit) ouvrent leur session ici : même connexion.
+    application.state.container.session_factory = session_factory
+    return application
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
+def client_from(app: FastAPI, ip: str) -> httpx.AsyncClient:
+    """Client HTTP vu depuis une autre adresse IP (rate limiting par IP)."""
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=False, client=(ip, 12345))
+    return httpx.AsyncClient(transport=transport, base_url="http://test")

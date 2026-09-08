@@ -29,6 +29,29 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-08 — spec_BE_04_auth_staff — Fait
+
+**Fait**
+- `app/core/security.py` : `PasswordHasher` Argon2id (paramètres de configuration, hash factice pour un temps de réponse constant quand le compte n'existe pas, `needs_rehash`), `TokenCodec` JWT HS256 (claims `iss, sub, typ, role, did, iat, exp, jti`).
+- `app/core/errors.py` : `AppError` et table code → statut (déplacés hors de la couche API pour que les services n'importent pas `app.api`).
+- `app/api/deps.py` : `get_session`, `client_ip` (X-Forwarded-For seulement si `TRUSTED_PROXY`), `require_staff(*roles)` avec **relecture du statut en base à chaque requête** (401 `ACCOUNT_NOT_ACTIVE` immédiat après désactivation), `current_customer` (appareil révoqué → 401).
+- `app/services/rate_limit.py` : fenêtres glissantes en base, `Retry-After` calculé sur la plus ancienne tentative.
+- `app/services/tokens.py` : refresh tokens hachés SHA-256, rotation, **détection de réutilisation** (famille révoquée, appareil client révoqué), révocations par utilisateur / client / appareil.
+- `app/services/auth_staff.py` + `app/api/routers/auth_staff.py` : `register` (statut `EN_ATTENTE_VALIDATION`, limite par IP), `login` (401 générique compte inconnu / mot de passe faux ; 403 `ACCOUNT_NOT_ACTIVE` seulement si le mot de passe est bon ; limites par identifiant et par IP), `refresh` (cookie `HttpOnly` `SameSite=strict` `Path=/api/v1/auth/staff`, en-tête `X-Requested-With: SAS-Connect` exigé), `logout`, `me`.
+- `app/services/admin_users.py` + `app/api/routers/admin_users.py` : liste filtrable/paginée, validation, désactivation (révoque toutes les sessions), réactivation ; auto-modification et comptes super admin refusés.
+- CLI `app/cli/create_superadmin.py` (mot de passe via `SASCONNECT_SUPERADMIN_PASSWORD` ou saisie masquée) et `app/cli/gen_keys.py`.
+
+**Vérification**
+- `tests/integration/test_auth_staff.py` (12 tests) : inscription et doublon, validations 422, limite d'inscription par IP, **compte en attente refusé avec le bon mot de passe (403)**, mot de passe faux et compte inconnu indistinguables (401, corps identique), cookie `HttpOnly`, limite de 5 échecs puis 429 même avec le bon mot de passe, **parcours complet super admin → validation → connexion agent → 403 sur routes admin → désactivation effective à la requête suivante → réactivation**, rotation + réutilisation détectée, déconnexion, jeton client refusé sur route staff.
+
+**Écarts par rapport à SPECS.md**
+- Aucun. `ACCOUNT_NOT_ACTIVE` est 403 au login (mot de passe correct) et 401 sur les routes authentifiées, comme §7.8.
+
+**Expansion signalée**
+- Un super admin ne peut pas modifier un autre super admin via l'API (403) : SPECS §7.6 le prévoit pour la v1.
+
+---
+
 ## 2026-09-08 — spec_BE_04 (partie « abstractions », bloc 4 du prompt B) — Fait
 
 **Fait**

@@ -14,7 +14,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 
 from app.api.errors import register_exception_handlers
-from app.api.routers import health
+from app.api.routers import admin_users, auth_staff, health
 from app.core.config import Settings, check_startup_guards, get_settings
 from app.core.container import build_container
 from app.core.logging import configure_logging
@@ -28,6 +28,8 @@ API_PREFIX = "/api/v1"
 def build_api_router(settings: Settings) -> APIRouter:
     router = APIRouter()
     router.include_router(health.router)
+    router.include_router(auth_staff.router)
+    router.include_router(admin_users.router)
     return router
 
 

@@ -1,4 +1,5 @@
-"""Enveloppe d'erreur unique (SPECS §7.1) et table code → statut HTTP (SPECS §7.8)."""
+"""Enveloppe d'erreur unique (SPECS §7.1) : mappe les exceptions vers ``{code, message,
+details, request_id}``. La table code → statut HTTP vit dans ``app.core.errors``."""
 
 from __future__ import annotations
 
@@ -10,7 +11,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.errors import ERROR_STATUS, AppError
 from app.domain.errors import DomainError
+
+__all__ = ["ERROR_STATUS", "AppError", "register_exception_handlers"]
 
 logger = logging.getLogger(__name__)
 
@@ -24,57 +28,6 @@ _HTTP_STATUS_CODE: dict[int, str] = {
     429: "RATE_LIMITED",
     503: "SERVICE_UNAVAILABLE",
 }
-
-ERROR_STATUS: dict[str, int] = {
-    "BAD_REQUEST": 400,
-    "UNAUTHENTICATED": 401,
-    "ACCOUNT_NOT_ACTIVE": 401,
-    "INVALID_CREDENTIALS": 401,
-    "INVALID_OR_EXPIRED_CODE": 401,
-    "INVALID_REFRESH_TOKEN": 401,
-    "FORBIDDEN": 403,
-    "APPLICABILITY_LOCKED": 403,
-    "NOT_FOUND": 404,
-    "STALE_STATE": 409,
-    "ORDER_CLOSED": 409,
-    "ALREADY_AT_LAST_STEP": 409,
-    "INVALID_TRANSITION": 409,
-    "SAME_STATUS": 409,
-    "STEP_NOT_APPLICABLE": 409,
-    "STEP_NOT_CONDITIONAL": 409,
-    "STEP_ALREADY_REACHED": 409,
-    "NO_CHANGE": 409,
-    "VEHICLE_HAS_OPEN_ORDER": 409,
-    "DUPLICATE_PLATE": 409,
-    "USERNAME_TAKEN": 409,
-    "INVALID_USER_STATUS": 409,
-    "CANNOT_DEACTIVATE_SELF": 409,
-    "VALIDATION_ERROR": 422,
-    "COMMENT_REQUIRED": 422,
-    "RATE_LIMITED": 429,
-    "INTERNAL_ERROR": 500,
-    "SERVICE_UNAVAILABLE": 503,
-}
-
-
-class AppError(Exception):
-    """Erreur applicative portant un code stable de SPECS §7.8."""
-
-    def __init__(
-        self,
-        code: str,
-        message: str | None = None,
-        *,
-        details: dict[str, Any] | None = None,
-        headers: dict[str, str] | None = None,
-        status: int | None = None,
-    ) -> None:
-        super().__init__(message or code)
-        self.code = code
-        self.message = message or code.replace("_", " ").lower()
-        self.details = details
-        self.headers = headers
-        self.status = status or ERROR_STATUS.get(code, 500)
 
 
 def _request_id(request: Request) -> str | None:
