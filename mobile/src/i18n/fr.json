@@ -1,0 +1,61 @@
+{
+  "app": { "name": "SAS-Connect", "loading": "Chargement…", "retry": "Réessayer", "unknownError": "Une erreur est survenue. Réessayez.", "back": "Retour" },
+  "auth": {
+    "title": "Suivez la réparation de votre véhicule",
+    "plate": "Immatriculation",
+    "platePlaceholder": "123 تونس 4567",
+    "phone": "Numéro de téléphone",
+    "phonePlaceholder": "20 123 456",
+    "sendCode": "Recevoir un code par SMS",
+    "sentIfMatch": "Si les informations correspondent à un véhicule enregistré, un code vient d'être envoyé au numéro indiqué.",
+    "codeTitle": "Code de vérification",
+    "codeHint": "Saisissez le code à 6 chiffres reçu par SMS.",
+    "verify": "Se connecter",
+    "resend": "Renvoyer un code",
+    "devFetch": "Récupérer le code (dev)",
+    "logout": "Se déconnecter",
+    "sessionExpired": "Session expirée, reconnectez-vous."
+  },
+  "errors": {
+    "INVALID_OR_EXPIRED_CODE": "Code invalide ou expiré.",
+    "RATE_LIMITED": "Trop de tentatives. Patientez quelques minutes.",
+    "VALIDATION_ERROR": "Vérifiez l'immatriculation et le numéro saisis.",
+    "UNAUTHENTICATED": "Session expirée, reconnectez-vous."
+  },
+  "status": {
+    "DIAGNOSTIC": "Diagnostic",
+    "DEVIS": "Devis",
+    "COMMANDE_PIECES": "Commande des pièces",
+    "TOLERIE": "Tôlerie",
+    "PEINTURE": "Peinture",
+    "MECANIQUE_ELECTRIQUE": "Mécanique / électricité",
+    "CONTROLE_QUALITE": "Contrôle qualité",
+    "LAVAGE": "Lavage",
+    "PRETE": "Prête"
+  },
+  "payment": { "label": "Règlement", "NON_REGLE": "Non réglé", "ACOMPTE_VERSE": "Acompte versé", "REGLE": "Réglé" },
+  "stepState": { "DONE": "Fait", "CURRENT": "En cours", "UPCOMING": "À venir", "NOT_APPLICABLE": "Non concerné" },
+  "transition": { "CREATION": "Prise en charge", "CHANGEMENT": "Nouvelle étape", "CLOTURE": "Véhicule restitué", "ANNULATION": "Dossier annulé" },
+  "vehicles": {
+    "title": "Mes véhicules",
+    "empty": "Aucun véhicule enregistré pour ce numéro.",
+    "inWorkshop": "En atelier",
+    "noOrder": "Aucun dossier en cours",
+    "history": "Dossiers précédents"
+  },
+  "order": {
+    "title": "Dossier {{reference}}",
+    "entry": "Pris en charge le {{date}}",
+    "release": "Sortie estimée",
+    "releaseRange": "entre le {{min}} et le {{max}}",
+    "releaseSingle": "le {{date}}",
+    "noRelease": "Pas encore d'estimation",
+    "estimateNote": "Estimation indicative, susceptible d'évoluer.",
+    "progress": "Avancement",
+    "history": "Historique",
+    "closed": "Véhicule restitué le {{date}}",
+    "cancelled": "Ce dossier a été clôturé. Contactez l'atelier pour plus d'informations.",
+    "ready": "Votre véhicule est prêt !"
+  },
+  "settings": { "title": "Réglages", "notifications": "Notifications push", "enabled": "Activées", "disabled": "Désactivées", "enable": "Activer les notifications", "device": "Appareil" }
+}

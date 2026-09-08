@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "SAS-Connect",
+    "slug": "sas-connect",
+    "scheme": "sasconnect",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "tn.sasauto.sasconnect",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "tn.sasauto.sasconnect",
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "REMPLACER-PAR-L-ID-DU-PROJET-EAS"
+      }
+    }
+  }
+}
