@@ -17,6 +17,7 @@ from app.db.base import (
     updated_at_column,
     uuid_pk,
 )
+from app.db.pii import pii
 from app.domain.enums import DevicePlatform, PushDisabledReason, RevocationReason
 
 
@@ -43,6 +44,20 @@ class Customer(Base):
         enum_check("preferred_language", values=["fr", "ar"]),
         # ix_customer_name_trgm (GIN, expression) est créé en SQL brut dans la migration.
     )
+
+    @property
+    def phone(self) -> str:
+        """Téléphone en clair (E.164), déchiffré à la demande."""
+        return pii().decrypt_phone(self.phone_encrypted)
+
+    @phone.setter
+    def phone(self, raw: str) -> None:
+        """Normalise, chiffre et recalcule le hash de recherche (SPECS §9.3, §9.4)."""
+        self.phone_encrypted, self.phone_hash = pii().encrypt_phone(raw)
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}"
 
 
 class CustomerDevice(Base):
