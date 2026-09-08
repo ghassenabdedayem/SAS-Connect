@@ -51,8 +51,12 @@ SAS-Connect/
 │   │   │   ├── expo_push_sender.py
 │   │   │   └── log_push_sender.py
 │   │   ├── db/
+│   │   │   ├── base.py           Base déclarative, convention de nommage, aides de colonnes
 │   │   │   ├── session.py
-│   │   │   ├── models/           Un module par table (customer.py, vehicle.py, repair_order.py, ...)
+│   │   │   ├── pii.py            Contexte de chiffrement des colonnes téléphone / plaque
+│   │   │   ├── models/           Un module par agrégat : app_user, customer (+device), vehicle,
+│   │   │   │                     repair_order (+step, +reference_sequence), history (4 tables),
+│   │   │   │                     auth (refresh_token, otp_*, staff_login_attempt), notification
 │   │   │   └── repositories/     Requêtes ; aucune logique métier
 │   │   ├── services/
 │   │   │   ├── auth_staff.py
@@ -130,7 +134,7 @@ SAS-Connect/
 
 ## Conventions de placement
 
-- Une table = un module dans `backend/app/db/models/`.
+- Un agrégat = un module dans `backend/app/db/models/` (les tables enfants vivent avec leur racine).
 - Une route = un routeur par ressource ; aucun routeur ne contient de logique métier.
 - Tout ce qui est pur va dans `domain/` et se teste sans base.
 - Les catalogues i18n `fr.json` existent en trois exemplaires (backend pour les push, web, mobile) : ils ne partagent pas leurs clés, sauf `status.<valeur>` et `payment.<valeur>` qui doivent porter les mêmes libellés.

@@ -29,6 +29,36 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-08 — spec_BE_02_schema — Fait
+
+**Fait**
+- `app/domain/enums.py` : toutes les énumérations de SPECS §5 (nom = valeur).
+- `app/db/base.py` : convention de nommage, aides (`uuid_pk`, horodatages, `enum_type` = VARCHAR(32) typé, `enum_check` = CHECK explicite).
+- `app/db/models/` : les 16 tables, regroupées par agrégat (7 modules) avec toutes les contraintes CHECK, index partiels et uniques de SPECS §4.3. Colonnes chiffrées (`*_encrypted TEXT`) et hash (`*_hash CHAR(64)`) à leurs types définitifs.
+- `migrations/versions/0001_initial_schema.py` : générée par autogenerate puis complétée à la main : extensions `pg_trgm`/`unaccent`, `immutable_unaccent`, index GIN trigramme sur le nom, trigger append-only sur les 4 tables d'historique, trigger d'immutabilité des dossiers clos (sauf `payment_status`), création du rôle `sasconnect_app` s'il manque (mot de passe extrait de `DATABASE_URL`), GRANTs conformes à SPECS §4.5. `downgrade` complet (le rôle est conservé, il est partagé par le cluster).
+- `migrations/env.py` asynchrone ; `ix_customer_name_trgm` exclu de la comparaison autogenerate.
+- Harnais d'intégration (`tests/integration/conftest.py`) : `downgrade base` + `upgrade head` en sous-processus par session, transaction externe annulée par test, session par savepoint ; moteur « owner » séparé pour tester le trigger indépendamment des privilèges.
+
+**Vérification**
+- `uv run alembic upgrade head` (base vide) → `Running upgrade -> 0001`.
+- `uv run alembic check` → `No new upgrade operations detected.`
+- `uv run pytest -q` → `26 passed` (17 unitaires + 9 intégration : `alembic check`, UPDATE/DELETE refusés au rôle app (`permission denied`), trigger append-only bloque le propriétaire, CHECK fourchette et username, index partiel « un dossier ouvert par véhicule », étape obligatoire non désactivable, dossier clos immuable sauf règlement, extensions et index trigramme présents).
+- `ruff`, `mypy --strict` → sans erreur.
+
+**Écarts par rapport à SPECS.md** (à valider par le propriétaire ; SPECS non modifié)
+- `staff_login_attempt.outcome` accepte une valeur supplémentaire `REGISTERED` : nécessaire pour appliquer `STAFF_REGISTER_LIMIT_PER_IP_24H` (SPECS §8.4) sans table supplémentaire. SPECS §4.3 ne la liste pas.
+- Index `ix_otp_challenge_lookup`, `ix_otp_attempt_*`, `ix_notification_log_*` : ordre `created_at`/`occurred_at` ascendant au lieu de `DESC` (un index B-tree se parcourt dans les deux sens ; évite un diff permanent dans `alembic check`).
+- `PROJECT_STRUCTURE.md` prévoyait « un module par table » ; les modèles sont regroupés par agrégat (7 modules). Document mis à jour.
+
+**Défauts de questions ouvertes appliqués** (figés par la migration initiale)
+- Q-01 → un seul dossier ouvert par véhicule (`uq_repair_order_vehicle_open`).
+- Q-05 → un téléphone par client, un client par véhicule ; `customer.phone_hash` non unique.
+- Q-09 → recherche exacte par plaque (pas de colonne `plate_group_hashes`).
+- Q-20 → noms en clair (index trigramme).
+- Q-25 → énumérations métier en français.
+
+---
+
 ## 2026-09-08 — spec_BE_01_socle — Fait
 
 **Fait**
