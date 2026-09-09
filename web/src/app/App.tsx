@@ -8,6 +8,7 @@ import { isSuperAdmin, useAuth } from "../auth/store";
 import { Spinner } from "../components/ui";
 import { NotificationsPage } from "../features/admin/NotificationsPage";
 import { OverviewPage } from "../features/admin/OverviewPage";
+import { SettingsPage } from "../features/admin/SettingsPage";
 import { UsersPage } from "../features/admin/UsersPage";
 import { CustomerPage } from "../features/customers/CustomerPage";
 import { CustomersPage } from "../features/customers/CustomersPage";
@@ -69,6 +70,14 @@ export function App() {
           element={
             <RequireSuperAdmin>
               <UsersPage />
+            </RequireSuperAdmin>
+          }
+        />
+        <Route
+          path="/admin/settings"
+          element={
+            <RequireSuperAdmin>
+              <SettingsPage />
             </RequireSuperAdmin>
           }
         />

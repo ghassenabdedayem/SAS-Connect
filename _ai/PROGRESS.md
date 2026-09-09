@@ -29,6 +29,66 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-09 — spec_17_modules_optionnels — Fait
+
+**Contexte**
+Demande du propriétaire : l'aspect financier est traité dans un autre système ; le statut de
+règlement, déjà entièrement implémenté (base, domaine, API, web, mobile), doit devenir un
+module que le super admin active ou désactive. Décision retenue : réglage stocké en base et
+basculé depuis le back-office, plutôt qu'une variable d'environnement (le propriétaire a
+explicitement choisi cette option ; l'option « suppression pure et simple » a été écartée).
+
+**Fait**
+- `SPECS.md` : nouvelle section §4.4 bis (modules optionnels, table `app_setting`), permission
+  P25 dans la matrice §3.2, route publique `GET /app-config` en §7.3, `GET`/`PUT
+  /admin/settings` en §7.6, erreur `MODULE_DISABLED` en §7.8, ligne 17 dans le tableau §12.
+- Backend : `app/db/models/app_setting.py`, `app/services/app_settings.py`,
+  `app/api/routers/app_config.py`, dépendance `require_payment_module` dans `app/api/deps.py`,
+  routes `GET`/`PUT /admin/settings`, migration `0002_app_setting.py` (valeur initiale
+  `payment_module_enabled = true`, `GRANT SELECT, INSERT, UPDATE` au rôle `sasconnect_app`).
+- Frontends : hooks `useAppConfig` / `usePaymentModule` (web et mobile), écran
+  `web/src/features/admin/SettingsPage.tsx` avec entrée de navigation `/admin/settings`,
+  masquage du règlement dans le bandeau, la liste des dossiers, la fiche véhicule, le
+  formulaire et la chronologie du back-office, et dans la carte « Règlement » du client.
+- Contrat régénéré : `shared/api/openapi.json` puis `shared/api/src/schema.d.ts`.
+- Aucune donnée n'est supprimée : `repair_order.payment_status` et `payment_status_history`
+  restent en base et réapparaissent identiques à la réactivation (vérifié par test).
+
+**Vérification**
+- `alembic upgrade head` → `Running upgrade 0001 -> 0002` ; `alembic check` → `No new upgrade
+  operations detected.`
+- `pytest -q` → `360 passed in 20.07s` (dont les 3 tests de
+  `tests/integration/test_app_settings.py` et les 12 tests existants du règlement).
+- `ruff check .` → `All checks passed!` ; `ruff format --check .` → `107 files already
+  formatted` ; `mypy` → `Success: no issues found in 80 source files` ;
+  `python ../scripts/check_no_float.py` → `check_no_float : OK` ;
+  `python -m app.cli.export_openapi --check` → `openapi.json à jour.`
+- Web : `npm run typecheck`, `npm run lint`, `npm run test` (`3 passed`), `npm run build`
+  (`built in 730ms`) → tous verts.
+- Mobile : `npm run typecheck` sans erreur ; `npx expo export --platform web` → `Exported: dist`.
+
+**Écarts par rapport à SPECS.md**
+- `SPECS.md` a été modifié (sections listées ci-dessus) : c'est une évolution demandée par le
+  propriétaire du projet, pas une correction unilatérale.
+- Le module désactivé masque l'affichage côté frontends mais l'API continue de renvoyer
+  `payment_status` et `payment_history` dans les DTO. Choix assumé : couper des champs du
+  contrat aurait cassé le schéma OpenAPI figé sans rien apporter (le refus d'écriture, lui,
+  est bien serveur). À revoir si le champ doit disparaître du contrat.
+- `usePaymentModule()` renvoie `false` tant que `/app-config` n'a pas répondu : le bloc
+  règlement apparaît après le premier chargement plutôt que de clignoter chez qui l'a coupé.
+
+**Défauts de questions ouvertes appliqués**
+- Aucun. Q-15 (montant d'un acompte) reste « non » : le module ne stocke toujours aucun montant.
+
+**Dépendances ajoutées**
+- Aucune.
+
+**Reste à faire**
+- Rejouer la recette manuelle de la phase D avec le module désactivé, pour confirmer qu'aucun
+  écran ne mentionne le règlement.
+
+---
+
 ## 2026-09-10 — Phase D : compilation et recette des frontends — Fait (recette manuelle à dérouler par le propriétaire)
 
 **Environnement** : Node 24.19.0, npm 11.17.0, GNU make 3.81. Backend et `shared/api/openapi.json` **non modifiés** ; aucune migration.

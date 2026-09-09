@@ -18,6 +18,7 @@ from app.api.routers import (
     admin,
     admin_customers,
     admin_users,
+    app_config,
     auth_customer,
     auth_staff,
     customers,
@@ -39,6 +40,7 @@ API_PREFIX = "/api/v1"
 def build_api_router(settings: Settings) -> APIRouter:
     router = APIRouter()
     router.include_router(health.router)
+    router.include_router(app_config.router)
     router.include_router(auth_staff.router)
     router.include_router(auth_customer.router)
     router.include_router(me.router)

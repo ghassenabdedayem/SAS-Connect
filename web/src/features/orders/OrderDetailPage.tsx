@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
-import { type OrderDetail, type OrderStatus, type PaymentStatus, useOrder, useOrderActions } from "../../api/hooks";
+import { type OrderDetail, type OrderStatus, type PaymentStatus, useOrder, useOrderActions, usePaymentModule } from "../../api/hooks";
 import { isSuperAdmin, useAuth } from "../../auth/store";
 import { Stepper } from "../../components/Stepper";
 import { ConfirmSheet, ErrorBanner, Field, PaymentBadge, Spinner, StatusBadge } from "../../components/ui";
@@ -20,7 +20,11 @@ interface TimelineItem {
   highlight: boolean;
 }
 
-function buildTimeline(order: OrderDetail, t: (k: string, o?: Record<string, unknown>) => string): TimelineItem[] {
+function buildTimeline(
+  order: OrderDetail,
+  t: (k: string, o?: Record<string, unknown>) => string,
+  paymentEnabled: boolean,
+): TimelineItem[] {
   const items: TimelineItem[] = [];
   for (const h of order.status_history) {
     const base = t(`transition.${h.transition_type}`);
@@ -43,7 +47,7 @@ function buildTimeline(order: OrderDetail, t: (k: string, o?: Record<string, unk
       highlight: false,
     });
   }
-  for (const p of order.payment_history) {
+  for (const p of paymentEnabled ? order.payment_history : []) {
     items.push({
       at: p.occurred_at,
       kind: "payment",
@@ -80,9 +84,13 @@ export function OrderDetailPage() {
   const [payment, setPayment] = useState<PaymentStatus | "">("");
   const [paymentComment, setPaymentComment] = useState("");
   const [applicabilityComment, setApplicabilityComment] = useState("");
+  const paymentEnabled = usePaymentModule();
 
   const data = order.data;
-  const timeline = useMemo(() => (data ? buildTimeline(data, t) : []), [data, t]);
+  const timeline = useMemo(
+    () => (data ? buildTimeline(data, t, paymentEnabled) : []),
+    [data, t, paymentEnabled],
+  );
   if (order.isPending) return <Spinner />;
   if (!data) return <ErrorBanner error={order.error} />;
 
@@ -127,7 +135,7 @@ export function OrderDetailPage() {
         </div>
         <div className="flex flex-col items-end gap-1">
           <StatusBadge status={data.current_status} />
-          <PaymentBadge status={data.payment_status} />
+          {paymentEnabled ? <PaymentBadge status={data.payment_status} /> : null}
           {closed ? (
             <span className="badge bg-slate-200 text-slate-700">
               {t(`closure.${data.closure_reason}`)} · {t("orders.closed", { date: formatDateTime(data.closed_at) })}
@@ -198,6 +206,7 @@ export function OrderDetailPage() {
             </div>
           ) : null}
 
+          {paymentEnabled ? (
           <div className="card space-y-3">
             <h2 className="font-semibold">{t("orders.setPayment")}</h2>
             <form
@@ -227,6 +236,7 @@ export function OrderDetailPage() {
               </div>
             </form>
           </div>
+          ) : null}
 
           {!closed ? (
             <div className="card space-y-3">

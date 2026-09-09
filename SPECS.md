@@ -46,7 +46,7 @@ SAS-Connect donne aux clients de SAS Auto (atelier de carrosserie, Sfax) une vis
 | Bloc | Contenu |
 |---|---|
 | Backend | API FastAPI, domaine isolé (machine à états, normalisation, chiffrement), PostgreSQL avec migrations Alembic versionnées, tests |
-| Interface atelier (web, rôle `AGENT`) | Recherche, création client/véhicule/dossier, fiche véhicule, avancement d'étape en 2 interactions, applicabilité au diagnostic, fourchette de sortie, statut de règlement, clôture à la restitution |
+| Interface atelier (web, rôle `AGENT`) | Recherche, création client/véhicule/dossier, fiche véhicule, avancement d'étape en 2 interactions, applicabilité au diagnostic puis validation à la sortie du diagnostic, fourchette de sortie, statut de règlement, clôture à la restitution |
 | Interface admin (web, rôle `SUPER_ADMIN`) | Tout l'atelier + vue d'ensemble avec retards, historique complet, correction de statut commentée, annulation, gestion des comptes agents, réinitialisation de l'accès client, journal des notifications |
 | Interface client (mobile Expo, rôle `CLIENT`) | Lecture seule : véhicules, progression visuelle, fourchette de sortie, règlement, historique, notifications push |
 | Authentification | Client : plaque + téléphone + OTP SMS (SMS simulé localement). Agents/admin : identifiant + mot de passe Argon2id, validation des comptes par le super admin |
@@ -149,7 +149,7 @@ Chaque permission est vérifiée **côté serveur, sur chaque route** (section 7
 | P10 | Rattacher un véhicule à un autre client | – | – | ✔ |
 | P11 | Faire avancer un dossier à l'étape applicable suivante | – | ✔ | ✔ |
 | P12 | Marquer une étape conditionnelle non applicable / applicable **pendant** `DIAGNOSTIC` | – | ✔ | ✔ |
-| P13 | Modifier l'applicabilité **après** `DIAGNOSTIC` (commentaire obligatoire) | – | – | ✔ |
+| P13 | Modifier l'applicabilité **après** `DIAGNOSTIC` (commentaire facultatif) | – | – | ✔ |
 | P14 | Saisir / modifier la fourchette de sortie | – | ✔ | ✔ |
 | P15 | Faire progresser le statut de règlement (en avant) | – | ✔ | ✔ |
 | P16 | Revenir en arrière sur le statut de règlement (commentaire obligatoire) | – | – | ✔ |
@@ -160,6 +160,7 @@ Chaque permission est vérifiée **côté serveur, sur chaque route** (section 7
 | P21 | Lister les comptes staff, valider, désactiver, réactiver | – | – | ✔ |
 | P22 | Réinitialiser l'accès d'un client (révoquer tous ses appareils) | – | – | ✔ |
 | P23 | Consulter le journal des notifications | – | – | ✔ |
+| P25 | Activer ou désactiver un module optionnel (§4.4 bis) | – | – | ✔ |
 | P24 | Lire le code OTP en mode développement | dev uniquement | dev uniquement | dev uniquement |
 
 Règles transverses :
@@ -491,12 +492,44 @@ Utilisation : `SELECT ... FOR UPDATE` puis incrément dans la transaction de cr�
 
 Les tables qui recevront `organization_id` : `customer`, `vehicle`, `repair_order`, `app_user`, `notification_log`, `reference_sequence`. Les tables enfants restent rattachées par leur FK. Aucune requête ne doit joindre deux dossiers sans passer par ces racines.
 
+### 4.4 bis Modules optionnels (`app_setting`)
+
+Certaines fonctions de l'application sont désactivables par le super admin quand l'atelier
+les traite dans un autre système. En v1, un seul module est concerné : le **statut de
+règlement**.
+
+#### `app_setting` — mutable
+
+| Colonne | Type | Contraintes |
+|---|---|---|
+| `key` | VARCHAR(64) | PK |
+| `value` | BOOLEAN | NOT NULL |
+| `updated_by_user_id` | UUID | FK `app_user(id)`, NULL tant que la valeur n'a pas été changée |
+| `updated_at` | TIMESTAMPTZ | NOT NULL DEFAULT `now()` |
+
+Clés v1 : `payment_module_enabled` (valeur initiale `true`, pour ne rien changer au
+comportement d'une base existante).
+
+Ce n'est pas une donnée métier : la table est mutable, sans historique append-only, et ne
+porte que l'auteur et la date du dernier changement.
+
+**Effet de la désactivation du module de règlement :**
+
+- `PUT /repair-orders/{id}/payment-status` répond `403 MODULE_DISABLED` ;
+- le back-office masque le bandeau, la colonne de liste, le formulaire et les entrées de
+  règlement de la chronologie ; l'application client masque la carte « Règlement » ;
+- **rien n'est supprimé** : `repair_order.payment_status` et `payment_status_history`
+  restent en base et réapparaissent tels quels à la réactivation.
+
+Le masquage n'est jamais un contrôle d'accès : le refus est prononcé par le serveur, via une
+dépendance de route (règle générale §3.2).
+
 ### 4.5 Rôles PostgreSQL et privilèges
 
 | Rôle | Usage | Privilèges |
 |---|---|---|
 | `sasconnect_owner` | Alembic, commandes CLI d'administration (`purge-auth-data`) | Propriétaire du schéma |
-| `sasconnect_app` | API | `SELECT, INSERT, UPDATE` sur les tables mutables ; **`SELECT, INSERT` uniquement** sur `status_history`, `release_window_history`, `payment_status_history`, `step_applicability_history`, `otp_attempt`, `staff_login_attempt` ; aucun `DELETE` nulle part ; `USAGE` sur le schéma |
+| `sasconnect_app` | API | `SELECT, INSERT, UPDATE` sur les tables mutables, `app_setting` comprise ; **`SELECT, INSERT` uniquement** sur `status_history`, `release_window_history`, `payment_status_history`, `step_applicability_history`, `otp_attempt`, `staff_login_attempt` ; aucun `DELETE` nulle part ; `USAGE` sur le schéma |
 
 Les deux rôles sont créés par la migration initiale (mots de passe lus depuis les variables d'environnement au moment de la migration ; en local, `docker-compose` fournit des valeurs de démonstration). La configuration expose `DATABASE_URL` (rôle app) et `MIGRATION_DATABASE_URL` (rôle owner).
 
@@ -552,7 +585,7 @@ Règle [D-03] : les énumérations **métier** portent les valeurs françaises f
 
 ### 5.7 `ApplicabilityPhase` — métier
 
-`DIAGNOSTIC` (marquage initial, pendant l'étape `DIAGNOSTIC`), `CORRECTION_ADMIN` (après le diagnostic, super admin, commentaire obligatoire).
+`DIAGNOSTIC` (marquage initial à la création du dossier et pendant l'étape `DIAGNOSTIC`, y compris la validation à la sortie du diagnostic), `CORRECTION_ADMIN` (après le diagnostic, super admin). Aucune des deux phases n'exige de commentaire [D-40].
 
 ### 5.8 `RevocationReason` — technique
 
@@ -651,8 +684,19 @@ Exemples générés par `next_applicable` ; la matrice complète est un test par
 
 | Action | Rôles | Gardes | Commentaire | Ligne `step_applicability_history` | Notif. client |
 |---|---|---|---|---|---|
-| `SET_APPLICABILITY` (phase `DIAGNOSTIC`) | `AGENT`, `SUPER_ADMIN` | `not closed` ; `step ∈ CONDITIONAL_STEPS` → `STEP_NOT_CONDITIONAL` ; `current_status = DIAGNOSTIC` → sinon `APPLICABILITY_LOCKED` pour un agent ; valeur différente de l'actuelle → `NO_CHANGE` | optionnel | phase `DIAGNOSTIC` | non [D-20] |
-| `SET_APPLICABILITY` (phase `CORRECTION_ADMIN`) | `SUPER_ADMIN` | `not closed` ; `step ∈ CONDITIONAL_STEPS` ; `position(step) > position(current_status)` → sinon `STEP_ALREADY_REACHED` ; valeur différente | **obligatoire** (si `current_status ≠ DIAGNOSTIC`) | phase `CORRECTION_ADMIN` | non [D-20] |
+| `SET_APPLICABILITY` (phase `DIAGNOSTIC`) | `AGENT`, `SUPER_ADMIN` | `not closed` ; `step ∈ CONDITIONAL_STEPS` → `STEP_NOT_CONDITIONAL` ; `current_status = DIAGNOSTIC` → sinon `APPLICABILITY_LOCKED` pour un agent ; valeur différente de l'actuelle → `NO_CHANGE` | facultatif | phase `DIAGNOSTIC` | non [D-20] |
+| `SET_APPLICABILITY` (phase `CORRECTION_ADMIN`) | `SUPER_ADMIN` | `not closed` ; `step ∈ CONDITIONAL_STEPS` ; `position(step) > position(current_status)` → sinon `STEP_ALREADY_REACHED` ; valeur différente | facultatif [D-40] | phase `CORRECTION_ADMIN` | non [D-20] |
+
+Aucune de ces deux actions n'exige de commentaire [D-40] : déclarer qu'une étape ne concerne pas un dossier est un constat d'atelier, pas une correction d'erreur. Le commentaire reste accepté et affiché dans la chronologie. La **correction de statut** (`CORRECT`), elle, garde son commentaire obligatoire.
+
+Cycle de vie de l'applicabilité [D-41] :
+
+| Moment | Qui | Action |
+|---|---|---|
+| Création du dossier | `AGENT`, `SUPER_ADMIN` | `not_applicable_steps` dans le corps de `POST /repair-orders` (§7.9) |
+| Pendant l'étape `DIAGNOSTIC` | `AGENT`, `SUPER_ADMIN` | `SET_APPLICABILITY`, autant de fois que nécessaire |
+| À la sortie du `DIAGNOSTIC` | `AGENT`, `SUPER_ADMIN` | La feuille de confirmation de l'action « Avancer » depuis `DIAGNOSTIC` **rappelle les trois étapes conditionnelles et leur état, modifiables sur place** avant de confirmer. Exigence de frontend (§12, specs 12 et 13) : le backend reste deux appels distincts (`PUT .../applicability` pour chaque écart, puis `POST .../advance`), sans transaction commune. |
+| Après le `DIAGNOSTIC` | `SUPER_ADMIN` | `SET_APPLICABILITY`, étapes non encore atteintes uniquement [D-19] |
 
 Invariant : `current_status` est toujours une étape applicable. Il est garanti par : (1) `CORRECT` refuse une cible non applicable, (2) l'applicabilité ne peut changer que pour des étapes strictement postérieures à la courante. Pour rendre non applicable une étape déjà atteinte, le super admin doit d'abord corriger le statut en arrière.
 
@@ -772,6 +816,11 @@ TokenPair         { access_token, token_type: "bearer", expires_in /* s */, refr
 #### `GET /health`
 Public. `200 { "status": "ok", "database": "ok", "version": "<git sha ou 'dev'>" }` ; `503` si la base est injoignable. Aucune autre information.
 
+#### `GET /app-config`
+Public. `200 { "payment_module_enabled": boolean }` — modules actifs (§4.4 bis). Ne sert qu'à
+l'affichage des frontends ; ne contient aucune donnée métier et ne remplace aucun contrôle
+d'accès.
+
 #### `POST /auth/customer/otp/request` — P01
 Rate limiting SEND (8.2). Corps `{ plate: string(1..20), phone: string(8..20) }`.
 - `202 { "message_key": "auth.otp.sent_if_match" }` — **toujours ce corps**, que la plaque et le téléphone correspondent ou non. Le front affiche « Si les informations correspondent à un véhicule enregistré, un code vient d'être envoyé au numéro indiqué. »
@@ -831,9 +880,9 @@ Le client voit ses dossiers clos sans limite de durée [Q-18].
 | `POST /repair-orders` | P08 | 7.5.2 | `201 RepairOrderDetail` | 409 `VEHICLE_HAS_OPEN_ORDER`, 409 `DUPLICATE_PLATE`, 404 (ids fournis inconnus), 422 |
 | `GET /repair-orders/{id}` | P06 / P07 | — | `200 RepairOrderDetail` | 404 |
 | `POST /repair-orders/{id}/advance` | P11 | `{ expected_status: OrderStatus }` | `200 RepairOrderDetail` | 409 `STALE_STATE`, `ORDER_CLOSED`, `ALREADY_AT_LAST_STEP` |
-| `PUT /repair-orders/{id}/steps/{step}/applicability` | P12 / P13 | `{ applicable: boolean, comment?: string }` | `200 RepairOrderDetail` | 403 `APPLICABILITY_LOCKED` (agent hors diagnostic), 409 `STEP_NOT_CONDITIONAL`, `STEP_ALREADY_REACHED`, `ORDER_CLOSED`, `NO_CHANGE`, 422 `COMMENT_REQUIRED` |
+| `PUT /repair-orders/{id}/steps/{step}/applicability` | P12 / P13 | `{ applicable: boolean, comment?: string }` | `200 RepairOrderDetail` | 403 `APPLICABILITY_LOCKED` (agent hors diagnostic), 409 `STEP_NOT_CONDITIONAL`, `STEP_ALREADY_REACHED`, `ORDER_CLOSED`, `NO_CHANGE` |
 | `PUT /repair-orders/{id}/release-window` | P14 | `{ release_min: date, release_max: date }` | `200 RepairOrderDetail` | 409 `ORDER_CLOSED`, `NO_CHANGE`, 422 (min > max, max < entry_date) |
-| `PUT /repair-orders/{id}/payment-status` | P15 / P16 | `{ payment_status, comment?: string }` | `200 RepairOrderDetail` | 403 `FORBIDDEN` (agent, retour en arrière), 409 `NO_CHANGE`, 422 `COMMENT_REQUIRED` |
+| `PUT /repair-orders/{id}/payment-status` | P15 / P16 | `{ payment_status, comment?: string }` | `200 RepairOrderDetail` | 403 `FORBIDDEN` (agent, retour en arrière), 403 `MODULE_DISABLED` (module coupé, §4.4 bis), 409 `NO_CHANGE`, 422 `COMMENT_REQUIRED` |
 | `POST /repair-orders/{id}/close` | P17 | `{ comment?: string }` | `200 RepairOrderDetail` | 409 `INVALID_TRANSITION` (statut ≠ `PRETE`), `ORDER_CLOSED` |
 
 ##### 7.5.1 Recherche unifiée (`search=`)
@@ -884,6 +933,8 @@ Modifier `phone` recalcule `phone_hash` ; les sessions client existantes sont co
 | `POST /admin/users/{id}/deactivate` | P21 | | `200 UserView` ; révoque toutes ses sessions (`USER_DEACTIVATED`) | 409 `INVALID_USER_STATUS`, 409 `CANNOT_DEACTIVATE_SELF` |
 | `POST /admin/users/{id}/reactivate` | P21 | | `200 UserView` | 409 `INVALID_USER_STATUS` |
 | `POST /admin/customers/{id}/revoke-access` | P22 | | `204` ; révoque appareils + refresh tokens (`ADMIN_RESET`), verrouille les challenges OTP en cours du client | 404 |
+| `GET /admin/settings` | P25 | | `200 { payment_module_enabled }` | |
+| `PUT /admin/settings` | P25 | `{ payment_module_enabled }` | `200 { payment_module_enabled }` | 422 |
 | `GET /admin/notifications` | P23 | `repair_order_id=`, `customer_id=`, `status=`, `channel=`, pagination | `200 Page<NotificationLogView>` (`NotificationLogView` = toutes les colonnes de `notification_log`) | |
 
 Un super admin ne peut pas modifier son propre statut ni celui d'un autre `SUPER_ADMIN` via ces routes en v1 (`403 FORBIDDEN`) ; la création d'un super admin passe par la CLI [D-30].
@@ -909,6 +960,7 @@ Montées **uniquement** si `APP_ENV=local` **et** `DEV_OTP_EXPOSURE_ENABLED=true
 | 403 | `FORBIDDEN` | Rôle insuffisant |
 | 403 | `ACCOUNT_NOT_ACTIVE` | Login staff avec bon mot de passe, compte non actif |
 | 403 | `APPLICABILITY_LOCKED` | Agent, applicabilité hors diagnostic |
+| 403 | `MODULE_DISABLED` | Écriture sur un module désactivé par le super admin (§4.4 bis) |
 | 404 | `NOT_FOUND` | Ressource inconnue ou n'appartenant pas au client |
 | 409 | `STALE_STATE` | `expected_status` ≠ statut courant |
 | 409 | `ORDER_CLOSED` | Action sur dossier clos |
@@ -1309,11 +1361,12 @@ Séquence globale unique ; le numéro est l'ordre d'implémentation. Chaque spec
 | 09 | `spec_BE_09_routes_client` | `GET /me`, `/me/vehicles`, `/me/vehicles/{id}`, `/me/repair-orders/{id}`, DTO client (aplatissement des types de transition, absence d'auteur et de commentaire), 404 pour autrui | 07 | Tests : un client ne voit jamais un dossier d'un autre client (404) ; aucun champ `author`/`comment` dans la réponse (assertion sur le JSON) |
 | 10 | `spec_BE_10_seed_docs` | Seed déterministe (1 super admin, 2 agents dont 1 en attente, 8 clients, 10 véhicules, 12 dossiers répartis sur les statuts, 2 en retard, 2 clos, 1 annulé, fourchettes, historiques cohérents), `README.md` backend (démarrage, `.env.example`, parcours de test manuel avec `make dev-otp`), CLI `purge-auth-data` | 08, 09 | `make seed` idempotent (re-exécution sans doublon) ; parcours documenté reproductible de zéro en < 10 min |
 | 11 | `spec_FE_11_web_socle` | Vite + React + TS strict + Tailwind, `react-i18next` (catalogue `fr`), React Router, TanStack Query, client API typé (génération depuis OpenAPI ou typage manuel — au choix de l'implémenteur, documenté), gestion access token mémoire + refresh cookie + proxy Vite, écrans login / inscription / « compte en attente », layout responsive (barre de navigation, cibles tactiles ≥ 44 px), affichage des dates en `Africa/Tunis` via `Intl` | 04 | Login agent actif → liste ; agent en attente → écran dédié ; rechargement de page conserve la session (refresh) ; aucune chaîne en dur hors catalogue (lint `i18next/no-literal-string` ou vérification équivalente) |
-| 12 | `spec_FE_12_web_atelier` | Liste des dossiers ouverts (recherche, filtres statut / retard, tri, groupement par statut), **bouton « Avancer → {étape suivante} » sur chaque ligne + feuille de confirmation = 2 interactions**, gestion `STALE_STATE` (rafraîchir et réafficher), assistant de création (client existant/nouveau → véhicule → dossier → applicabilité), saisie structurée de la plaque (9.1), fiche véhicule / dossier (identité, client, stepper, fourchette, règlement, chronologie fusionnée des quatre historiques), formulaires fourchette et règlement, applicabilité au diagnostic, clôture, édition client/véhicule | 11, 07 | Test Playwright : depuis la liste, un dossier avance en deux clics ; parcours création complet ; rendu vérifié en 360 px, 768 px, 1280 px |
-| 13 | `spec_FE_13_web_admin` | Vue d'ensemble (compteurs par statut, retards en évidence, dossiers sans fourchette), liste incluant les dossiers clos, correction de statut (sélecteur des étapes applicables + commentaire obligatoire), annulation, applicabilité post-diagnostic, retour arrière sur règlement, gestion des comptes (badge, validation, désactivation, réactivation), réinitialisation d'accès client, journal des notifications avec filtres | 12 | Un agent ne voit ni n'atteint les écrans admin (route guard + 403 serveur testé) ; correction sans commentaire bloquée côté front et côté serveur |
+| 12 | `spec_FE_12_web_atelier` | Liste des dossiers ouverts (recherche, filtres statut / retard, tri, groupement par statut), **bouton « Avancer → {étape suivante} » sur chaque ligne + feuille de confirmation = 2 interactions**, gestion `STALE_STATE` (rafraîchir et réafficher), assistant de création (client existant/nouveau → véhicule → dossier → applicabilité), saisie structurée de la plaque (9.1), fiche véhicule / dossier (identité, client, stepper, fourchette, règlement, chronologie fusionnée des quatre historiques), formulaires fourchette et règlement, applicabilité au diagnostic, **validation des étapes conditionnelles dans la feuille de confirmation d'« Avancer » depuis `DIAGNOSTIC`** (§6.6), clôture, édition client/véhicule | 11, 07 | Test Playwright : depuis la liste, un dossier avance en deux clics ; parcours création complet ; rendu vérifié en 360 px, 768 px, 1280 px |
+| 13 | `spec_FE_13_web_admin` | Vue d'ensemble (compteurs par statut, retards en évidence, dossiers sans fourchette), liste incluant les dossiers clos, correction de statut (sélecteur des étapes applicables + commentaire obligatoire), annulation, applicabilité post-diagnostic (sans commentaire obligatoire), retour arrière sur règlement, gestion des comptes (badge, validation, désactivation, réactivation), réinitialisation d'accès client, journal des notifications avec filtres | 12 | Un agent ne voit ni n'atteint les écrans admin (route guard + 403 serveur testé) ; correction sans commentaire bloquée côté front et côté serveur |
 | 14 | `spec_FE_14_mobile_socle` | Expo (dernier SDK stable), Expo Router, Zustand (+ persistance SecureStore pour les jetons), `react-i18next`, client API, écran plaque + téléphone (saisie structurée identique au web), écran OTP (6 cases, bouton dev 10.4), refresh transparent, déconnexion, `EXPO_PUBLIC_API_URL` vers l'IP LAN | 05, 09 | Parcours de connexion sur simulateur avec `make dev-otp` ; jeton expiré → refresh → requête rejouée ; appareil révoqué par l'admin → retour à l'écran de connexion |
 | 15 | `spec_FE_15_mobile_suivi` | Liste des véhicules, écran dossier (stepper vertical : faites / en cours / à venir / non concernées, fourchette « estimation », règlement, bandeau clos/annulé), historique daté, dossiers passés, enregistrement du jeton push après permission, réception (premier plan, arrière-plan, deep link), rafraîchissement à la réception | 14, 08 | Push réel reçu sur un development build Android **ou** iOS pour un `advance` effectué dans le back-office ; capture d'écran jointe à `PROGRESS.md` ; étapes non applicables rendues distinctement |
 | 16 | `spec_BE_16_recette` | Parcours de démonstration bout-en-bout scripté (`make demo` : up, migrate, seed, instructions), revue de conformité de chaque règle non négociable (section 5 du prompt : append-only, Decimal, TIMESTAMPTZ, auteur), revue des licences des dépendances (`pip-licenses`, `license-checker`), mise à jour finale de `_ai/*`, `CLAUDE.md` et `README.md` racine | 10, 13, 15 | Check-list signée dans `PROGRESS.md` ; aucune dépendance GPL/AGPL ; `make demo` fonctionne sur une machine vierge (Docker + uv + Node) |
+| 17 | `spec_17_modules_optionnels` | Table `app_setting` (§4.4 bis), migration `0002`, `GET /app-config` public, `GET`/`PUT /admin/settings` (P25), garde `MODULE_DISABLED` sur `PUT /repair-orders/{id}/payment-status`, masquage du règlement dans le back-office (bandeau, colonne, formulaire, chronologie) et dans l'application client, écran « Réglages » du back-office | 16 | Bascule par le super admin effective sans redémarrage ; agent refusé en 403 sur la lecture et l'écriture des réglages ; module coupé → `403 MODULE_DISABLED` et données existantes intactes, restituées à la réactivation |
 
 Notes :
 - Les specs FE 11–13 peuvent techniquement démarrer dès BE 07 ; la séquence reste linéaire par choix de simplicité pour deux sessions d'implémentation.
@@ -1400,6 +1453,8 @@ Chaque question indique le défaut appliqué en l'absence de réponse et ce qu'u
 | D-37 | Séquence de specs backend d'abord, puis web, puis mobile, recette en dernier | Chaque frontend s'appuie sur une API testée ; deux sessions d'implémentation linéaires |
 | D-38 | Tests de domaine purs, tests API sur PostgreSQL réel (pas SQLite) | Les CHECK, triggers, index partiels et privilèges font partie de la spec et doivent être testés |
 | D-39 | Licences : uniquement MIT, BSD, Apache-2.0, ISC, PostgreSQL ; vérification automatisée en spec 16 | Licence propriétaire du produit |
+| D-40 | Aucun commentaire obligatoire sur un changement d'applicabilité, dans aucune phase | Décision du propriétaire du 2026-09-09 : c'est un constat d'atelier, pas une correction. Le commentaire obligatoire reste sur ce qui réécrit l'histoire du dossier : `CORRECT`, `CANCEL`, retour arrière de règlement |
+| D-41 | L'applicabilité se déclare à la création, se modifie librement pendant `DIAGNOSTIC`, et est **rappelée pour validation dans la confirmation d'« Avancer » depuis `DIAGNOSTIC`** | Décision du propriétaire du 2026-09-09 : le diagnostic est le moment où l'atelier sait quelles étapes s'appliquent ; le rappel évite de découvrir l'oubli trois étapes plus loin, sans ajouter d'écran ni d'appel API |
 | D-40 | Versions non figées (Expo SDK, Vite, React) : « dernière stable au moment de l'implémentation », figées dans les lockfiles | Éviter de spécifier une version que je ne peux pas vérifier aujourd'hui |
 
 ---

@@ -239,16 +239,18 @@ async def test_applicability_rules_by_role(
     no_comment = await client.put(
         f"{url}/TOLERIE/applicability", json={"applicable": False}, headers=admin
     )
-    assert no_comment.status_code == 422 and no_comment.json()["code"] == "COMMENT_REQUIRED"
+    assert no_comment.status_code == 200, "[D-40] aucun commentaire obligatoire"
+    entry = no_comment.json()["applicability_history"][-1]
+    assert entry["phase"] == "CORRECTION_ADMIN" and entry["comment"] is None
 
     admin_change = await client.put(
-        f"{url}/TOLERIE/applicability",
-        json={"applicable": False, "comment": "pas de tôlerie"},
+        f"{url}/MECANIQUE_ELECTRIQUE/applicability",
+        json={"applicable": False, "comment": "pas de mécanique"},
         headers=admin,
     )
     assert admin_change.status_code == 200
     history = admin_change.json()["applicability_history"]
-    assert history[-1]["phase"] == "CORRECTION_ADMIN" and history[-1]["comment"] == "pas de tôlerie"
+    assert history[-1]["phase"] == "CORRECTION_ADMIN" and history[-1]["comment"] == "pas de mécanique"
 
 
 async def test_release_window_and_payment(

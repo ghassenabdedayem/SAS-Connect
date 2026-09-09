@@ -265,7 +265,10 @@ def set_applicability(
     applicable: bool,
     comment: str | None = None,
 ) -> ApplicabilityChange:
-    """Table 6.6 : phase ``DIAGNOSTIC`` (agent ou super admin) ou ``CORRECTION_ADMIN``."""
+    """Table 6.6 : phase ``DIAGNOSTIC`` (agent ou super admin) ou ``CORRECTION_ADMIN``.
+
+    Le commentaire n'est jamais obligatoire, quelle que soit la phase [D-40].
+    """
     _require_staff(actor)
     _require_open(state)
     if not is_conditional(step):
@@ -291,7 +294,7 @@ def set_applicability(
         )
     if state.applicable[step] == applicable:
         raise WorkflowError("applicability unchanged", code="NO_CHANGE")
-    cleaned = _clean_comment(comment, required=phase == ApplicabilityPhase.CORRECTION_ADMIN)
+    cleaned = _clean_comment(comment, required=False)
     return ApplicabilityChange(
         step=step,
         applicable_before=state.applicable[step],

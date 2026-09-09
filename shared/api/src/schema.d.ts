@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** App Config */
+        get: operations["app_config_api_v1_app_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/staff/register": {
         parameters: {
             query?: never;
@@ -453,6 +470,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Settings */
+        get: operations["read_settings_api_v1_admin_settings_get"];
+        /**
+         * Update Settings
+         * @description Active ou désactive le module « statut de règlement » (SPECS §4.4 bis).
+         *
+         *     Désactiver ne supprime rien : la colonne et l'historique restent en base, seules
+         *     l'écriture et la présentation sont coupées. Réactiver rend l'existant tel quel.
+         */
+        put: operations["update_settings_api_v1_admin_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/overview": {
         parameters: {
             query?: never;
@@ -617,6 +658,20 @@ export interface components {
         /** AdvanceIn */
         AdvanceIn: {
             expected_status: components["schemas"]["OrderStatus"];
+        };
+        /**
+         * AppConfigOut
+         * @description Réglages de module lisibles sans authentification : ils ne pilotent que l'affichage
+         *     des frontends, le contrôle d'accès restant serveur (SPECS §4.4 bis).
+         */
+        AppConfigOut: {
+            /** Payment Module Enabled */
+            payment_module_enabled: boolean;
+        };
+        /** AppSettingsIn */
+        AppSettingsIn: {
+            /** Payment Module Enabled */
+            payment_module_enabled: boolean;
         };
         /** ApplicabilityEntry */
         ApplicabilityEntry: {
@@ -1679,6 +1734,26 @@ export interface operations {
             };
         };
     };
+    app_config_api_v1_app_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppConfigOut"];
+                };
+            };
+        };
+    };
     register_api_v1_auth_staff_register_post: {
         parameters: {
             query?: never;
@@ -2564,6 +2639,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VehicleView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_settings_api_v1_admin_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppConfigOut"];
+                };
+            };
+        };
+    };
+    update_settings_api_v1_admin_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppConfigOut"];
                 };
             };
             /** @description Validation Error */

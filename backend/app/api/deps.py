@@ -21,6 +21,7 @@ from app.core.errors import AppError
 from app.core.security import AccessClaims, TokenCodec, TokenError, TokenType
 from app.db.models import AppUser, Customer, CustomerDevice
 from app.domain.enums import STAFF_ROLES, Role, UserStatus
+from app.services import app_settings
 
 LAST_SEEN_REFRESH = timedelta(hours=1)
 
@@ -139,3 +140,13 @@ async def current_customer(
 StaffDep = Annotated[StaffPrincipal, Depends(require_staff())]
 SuperAdminDep = Annotated[StaffPrincipal, Depends(require_staff(Role.SUPER_ADMIN))]
 CustomerDep = Annotated[CustomerPrincipal, Depends(current_customer)]
+
+
+async def require_payment_module(session: SessionDep) -> None:
+    """Garde de module : le statut de règlement est désactivable par le super admin
+    (SPECS §4.4 bis). Une écriture sur un module désactivé répond 403 ``MODULE_DISABLED``."""
+    if not await app_settings.payment_module_enabled(session):
+        raise AppError("MODULE_DISABLED", "payment module is disabled")
+
+
+PaymentModuleDep = Annotated[None, Depends(require_payment_module)]

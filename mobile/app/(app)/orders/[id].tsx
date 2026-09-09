@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native
 import { useTranslation } from "react-i18next";
 
 import { api, unwrap } from "../../../src/api/client";
+import { usePaymentModule } from "../../../src/api/config";
 import { Stepper } from "../../../src/components/Stepper";
 import { Card, ErrorText, Loading } from "../../../src/components/ui";
 import { formatDate, formatDateTime } from "../../../src/lib/dates";
@@ -11,6 +12,7 @@ import { formatDate, formatDateTime } from "../../../src/lib/dates";
 export default function OrderScreen() {
   const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const paymentEnabled = usePaymentModule();
   const order = useQuery({
     queryKey: ["me", "order", id],
     queryFn: async () => unwrap(await api.GET("/api/v1/me/repair-orders/{order_id}", { params: { path: { order_id: id ?? "" } } })),
@@ -47,10 +49,12 @@ export default function OrderScreen() {
           <Text style={styles.note}>{t("order.estimateNote")}</Text>
         </Card>
 
-        <Card>
-          <Text style={styles.cardTitle}>{t("payment.label")}</Text>
-          <Text style={styles.release}>{t(`payment.${data.payment_status}`)}</Text>
-        </Card>
+        {paymentEnabled ? (
+          <Card>
+            <Text style={styles.cardTitle}>{t("payment.label")}</Text>
+            <Text style={styles.release}>{t(`payment.${data.payment_status}`)}</Text>
+          </Card>
+        ) : null}
 
         <Card>
           <Text style={styles.cardTitle}>{t("order.progress")}</Text>

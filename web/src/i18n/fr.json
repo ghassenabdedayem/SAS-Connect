@@ -24,7 +24,8 @@
     "overview": "Vue d'ensemble",
     "users": "Comptes",
     "notifications": "Notifications",
-    "admin": "Administration"
+    "admin": "Administration",
+    "settings": "Réglages"
   },
   "auth": {
     "login": "Connexion",
@@ -64,7 +65,8 @@
     "UNAUTHENTICATED": "Session expirée. Reconnectez-vous.",
     "NOT_FOUND": "Introuvable.",
     "INVALID_USER_STATUS": "Ce compte n'est pas dans le bon état pour cette action.",
-    "CANNOT_DEACTIVATE_SELF": "Vous ne pouvez pas modifier votre propre compte."
+    "CANNOT_DEACTIVATE_SELF": "Vous ne pouvez pas modifier votre propre compte.",
+    "MODULE_DISABLED": "Ce module est désactivé par l'administrateur."
   },
   "status": {
     "DIAGNOSTIC": "Diagnostic",
@@ -103,7 +105,11 @@
   "orders": {
     "title": "Dossiers en atelier",
     "searchPlaceholder": "Immatriculation, téléphone ou nom",
-    "scope": { "open": "Ouverts", "closed": "Clos", "all": "Tous" },
+    "scope": {
+      "open": "Ouverts",
+      "closed": "Clos",
+      "all": "Tous"
+    },
     "onlyLate": "En retard seulement",
     "groupByStatus": "Grouper par étape",
     "empty": "Aucun dossier.",
@@ -150,7 +156,10 @@
     "releaseChanged": "Fourchette : {{before}} → {{after}}",
     "paymentChanged": "Règlement : {{from}} → {{to}}",
     "applicabilityChanged": "{{step}} : {{state}}",
-    "phase": { "DIAGNOSTIC": "au diagnostic", "CORRECTION_ADMIN": "correction super admin" }
+    "phase": {
+      "DIAGNOSTIC": "au diagnostic",
+      "CORRECTION_ADMIN": "correction super admin"
+    }
   },
   "create": {
     "title": "Nouveau dossier",
@@ -217,13 +226,29 @@
     "deactivate": "Désactiver",
     "reactivate": "Réactiver",
     "createUser": "Créer un agent",
-    "userStatus": { "EN_ATTENTE_VALIDATION": "En attente", "ACTIF": "Actif", "DESACTIVE": "Désactivé" },
-    "role": { "AGENT": "Agent", "SUPER_ADMIN": "Super admin" },
+    "userStatus": {
+      "EN_ATTENTE_VALIDATION": "En attente",
+      "ACTIF": "Actif",
+      "DESACTIVE": "Désactivé"
+    },
+    "role": {
+      "AGENT": "Agent",
+      "SUPER_ADMIN": "Super admin"
+    },
     "notifications": "Journal des notifications",
     "channel": "Canal",
     "template": "Événement",
     "recipient": "Destinataire",
     "result": "Résultat",
-    "notifStatus": { "PENDING": "En attente", "SENT": "Envoyé", "DELIVERED": "Livré", "FAILED": "Échec", "UNREGISTERED": "Appareil désinscrit" }
+    "notifStatus": {
+      "PENDING": "En attente",
+      "SENT": "Envoyé",
+      "DELIVERED": "Livré",
+      "FAILED": "Échec",
+      "UNREGISTERED": "Appareil désinscrit"
+    },
+    "settings": "Réglages de l'application",
+    "paymentModule": "Module « statut de règlement »",
+    "paymentModuleHelp": "Suit l'état du paiement de chaque dossier (non réglé, acompte versé, réglé). Désactivé, le bloc disparaît du back-office et de l'application client, et l'API refuse toute modification ; les données déjà saisies sont conservées et réapparaissent à la réactivation."
   }
 }

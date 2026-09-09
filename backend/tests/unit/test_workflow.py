@@ -298,17 +298,23 @@ def test_applicability_during_diagnostic(actor: Role, step: S) -> None:
     )
 
 
-def test_applicability_after_diagnostic_requires_super_admin_and_comment() -> None:
+def test_applicability_after_diagnostic_requires_super_admin() -> None:
     st = state(S.COMMANDE_PIECES)
     with pytest.raises(WorkflowError) as excinfo:
         set_applicability(st, Role.AGENT, S.PEINTURE, False, "x")
     assert code_of(excinfo) == "APPLICABILITY_LOCKED"
-    with pytest.raises(WorkflowError) as excinfo:
-        set_applicability(st, Role.SUPER_ADMIN, S.PEINTURE, False, None)
-    assert code_of(excinfo) == "COMMENT_REQUIRED"
     change = set_applicability(st, Role.SUPER_ADMIN, S.PEINTURE, False, "pas de peinture")
     assert change.phase == ApplicabilityPhase.CORRECTION_ADMIN
     assert change.comment == "pas de peinture"
+
+
+def test_applicability_never_requires_a_comment() -> None:
+    """[D-40] : aucune phase n'exige de commentaire."""
+    after_diagnostic = set_applicability(state(S.COMMANDE_PIECES), Role.SUPER_ADMIN, S.PEINTURE, False)
+    assert after_diagnostic.phase == ApplicabilityPhase.CORRECTION_ADMIN
+    assert after_diagnostic.comment is None
+    during = set_applicability(state(S.DIAGNOSTIC), Role.AGENT, S.PEINTURE, False, "   ")
+    assert during.comment is None
 
 
 def test_applicability_refusals() -> None:

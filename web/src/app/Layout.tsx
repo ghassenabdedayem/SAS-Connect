@@ -44,6 +44,9 @@ export function Layout() {
                     </span>
                   ) : null}
                 </NavLink>
+                <NavLink to="/admin/settings" className={linkClass}>
+                  {t("nav.settings")}
+                </NavLink>
                 <NavLink to="/admin/notifications" className={linkClass}>
                   {t("nav.notifications")}
                 </NavLink>

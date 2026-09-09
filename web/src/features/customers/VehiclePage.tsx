@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { api, unwrap } from "../../api/client";
-import { useInvalidateOrder, useVehicle } from "../../api/hooks";
+import { useInvalidateOrder, usePaymentModule, useVehicle } from "../../api/hooks";
 import { isSuperAdmin, useAuth } from "../../auth/store";
 import { PlateInput } from "../../components/PlateInput";
 import { Stepper } from "../../components/Stepper";
@@ -17,6 +17,7 @@ export function VehiclePage() {
   const { user } = useAuth();
   const vehicle = useVehicle(id);
   const invalidate = useInvalidateOrder();
+  const paymentEnabled = usePaymentModule();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ plate: "", make: "", model: "", color: "", year: "", customer_id: "" });
   const [error, setError] = useState<unknown>(null);
@@ -119,7 +120,7 @@ export function VehiclePage() {
               </Link>
               <div className="mt-1 flex gap-2">
                 <StatusBadge status={data.active_order.current_status} />
-                <PaymentBadge status={data.active_order.payment_status} />
+                {paymentEnabled ? <PaymentBadge status={data.active_order.payment_status} /> : null}
               </div>
               <div className="mt-2 text-sm text-slate-600">{t("orders.entry", { date: formatDate(data.active_order.entry_date) })}</div>
               <ul className="mt-2 space-y-1 text-sm">

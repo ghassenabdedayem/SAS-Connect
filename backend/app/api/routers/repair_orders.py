@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 
-from app.api.deps import ContainerDep, SessionDep, StaffDep
+from app.api.deps import ContainerDep, PaymentModuleDep, SessionDep, StaffDep
 from app.api.schemas.common import Page, PageParams
 from app.api.schemas.orders import (
     AdvanceIn,
@@ -149,6 +149,7 @@ async def set_release_window(
 async def set_payment_status(
     order_id: uuid.UUID,
     data: PaymentStatusIn,
+    _module: PaymentModuleDep,
     session: SessionDep,
     container: ContainerDep,
     principal: StaffDep,

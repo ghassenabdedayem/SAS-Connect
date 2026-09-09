@@ -23,6 +23,7 @@ Statuts : `À faire` · `En cours` · `Fait` · `Fait (non vérifié)` · `Bloqu
 | 14 | Mobile — socle | Fait (compilé, recette web en cours) | 2026-09-10 | `318a76c`, `20319d1` |
 | 15 | Mobile — suivi et push | Fait (compilé) ; push réel non testable sans development build | 2026-09-10 | `318a76c`, `20319d1` ; Q-22 |
 | 16 | Recette bout-en-bout | Fait au niveau API ; recette frontend guidée livrée (phase D) | 2026-09-10 | `scripts/acceptance_v1.ps1` ; procédure dans le compte rendu de phase D |
+| 17 | Modules optionnels (interrupteur du règlement) | Fait | 2026-09-09 | `app_setting`, migration `0002`, `MODULE_DISABLED`, écran Réglages |
 
 ## Reste à faire
 

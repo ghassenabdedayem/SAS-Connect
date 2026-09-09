@@ -31,7 +31,33 @@ export const keys = {
   overview: ["overview"] as const,
   users: (status?: string) => ["users", status ?? "all"] as const,
   notifications: (page: number) => ["notifications", page] as const,
+  appConfig: ["app-config"] as const,
 };
+
+/** Modules actifs (SPECS §4.4 bis). Sert uniquement à masquer l'interface : le refus
+ * d'écriture reste serveur. */
+export function useAppConfig() {
+  return useQuery({
+    queryKey: keys.appConfig,
+    queryFn: async () => unwrap(await api.GET("/api/v1/app-config")),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** `true` tant que la configuration n'est pas chargée n'aurait aucun sens : on masque par
+ * défaut et on affiche dès la réponse. */
+export function usePaymentModule(): boolean {
+  return useAppConfig().data?.payment_module_enabled ?? false;
+}
+
+export function useUpdateSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: { payment_module_enabled: boolean }) =>
+      unwrap(await api.PUT("/api/v1/admin/settings", { body })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.appConfig }),
+  });
+}
 
 export function useOrders(filters: OrderFilters) {
   return useQuery({

@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.api.deps import ContainerDep, SessionDep, SuperAdminDep
-from app.api.schemas.common import Page, PageParams
+from app.api.schemas.common import AppConfigOut, AppSettingsIn, Page, PageParams
 from app.api.schemas.orders import (
     CommentRequiredIn,
     CorrectStatusIn,
@@ -17,10 +17,42 @@ from app.api.schemas.orders import (
     OverviewOut,
     RepairOrderDetail,
 )
-from app.services import admin_users, notifications, repair_orders, workflow_actions
+from app.db.models import PAYMENT_MODULE_KEY
+from app.services import (
+    admin_users,
+    app_settings,
+    notifications,
+    repair_orders,
+    workflow_actions,
+)
 from app.services.clock import utcnow
 
 router = APIRouter(prefix="/admin", tags=["admin"])
+
+
+@router.get("/settings", response_model=AppConfigOut)
+async def read_settings(session: SessionDep, _: SuperAdminDep) -> AppConfigOut:
+    values = await app_settings.get_all(session)
+    return AppConfigOut(payment_module_enabled=values["payment_module_enabled"])
+
+
+@router.put("/settings", response_model=AppConfigOut)
+async def update_settings(
+    data: AppSettingsIn, session: SessionDep, principal: SuperAdminDep
+) -> AppConfigOut:
+    """Active ou désactive le module « statut de règlement » (SPECS §4.4 bis).
+
+    Désactiver ne supprime rien : la colonne et l'historique restent en base, seules
+    l'écriture et la présentation sont coupées. Réactiver rend l'existant tel quel.
+    """
+    value = await app_settings.set_value(
+        session,
+        PAYMENT_MODULE_KEY,
+        data.payment_module_enabled,
+        author_user_id=principal.user.id,
+        now=utcnow(),
+    )
+    return AppConfigOut(payment_module_enabled=value)
 
 
 @router.get("/overview", response_model=OverviewOut)

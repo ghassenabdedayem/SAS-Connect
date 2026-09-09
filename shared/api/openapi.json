@@ -26,6 +26,27 @@
         }
       }
     },
+    "/api/v1/app-config": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "App Config",
+        "operationId": "app_config_api_v1_app_config_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/staff/register": {
       "post": {
         "tags": [
@@ -1343,6 +1364,67 @@
         }
       }
     },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Read Settings",
+        "operationId": "read_settings_api_v1_admin_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigOut"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Update Settings",
+        "description": "Active ou désactive le module « statut de règlement » (SPECS §4.4 bis).\n\nDésactiver ne supprime rien : la colonne et l'historique restent en base, seules\nl'écriture et la présentation sont coupées. Réactiver rend l'existant tel quel.",
+        "operationId": "update_settings_api_v1_admin_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfigOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/overview": {
       "get": {
         "tags": [
@@ -1889,6 +1971,33 @@
           "expected_status"
         ],
         "title": "AdvanceIn"
+      },
+      "AppConfigOut": {
+        "properties": {
+          "payment_module_enabled": {
+            "type": "boolean",
+            "title": "Payment Module Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_module_enabled"
+        ],
+        "title": "AppConfigOut",
+        "description": "Réglages de module lisibles sans authentification : ils ne pilotent que l'affichage\ndes frontends, le contrôle d'accès restant serveur (SPECS §4.4 bis)."
+      },
+      "AppSettingsIn": {
+        "properties": {
+          "payment_module_enabled": {
+            "type": "boolean",
+            "title": "Payment Module Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payment_module_enabled"
+        ],
+        "title": "AppSettingsIn"
       },
       "ApplicabilityEntry": {
         "properties": {

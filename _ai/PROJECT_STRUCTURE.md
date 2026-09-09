@@ -53,19 +53,20 @@ SAS-Connect/
     │   │   ├── base.py           Convention de nommage, aides (enum_type, enum_check, uuid_pk…)
     │   │   ├── session.py
     │   │   ├── pii.py            Contexte de chiffrement (propriétés Customer.phone / Vehicle.plate)
-    │   │   └── models/           app_user, customer (+device), vehicle, repair_order (+step, +reference_sequence),
+    │   │   └── models/           app_setting, app_user, customer (+device), vehicle, repair_order (+step, +reference_sequence),
     │   │                         history (4 tables), auth (refresh_token, otp_*, staff_login_attempt), notification
     │   ├── services/
     │   │   ├── rate_limit.py     Fenêtres glissantes en base
     │   │   ├── tokens.py         Refresh tokens : émission, rotation, révocations
     │   │   ├── auth_staff.py
     │   │   ├── auth_customer.py
+    │   │   ├── app_settings.py   Modules optionnels (SPECS §4.4 bis)
     │   │   └── admin_users.py
     │   ├── api/
     │   │   ├── deps.py           get_session, client_ip, require_staff, current_customer
     │   │   ├── errors.py         Handlers → enveloppe {code, message, details, request_id}
     │   │   ├── schemas/          common.py (Page, AuthorRef, MessageOut), auth.py
-    │   │   └── routers/          health, auth_staff, auth_customer, me (PUT /device), admin_users,
+    │   │   └── routers/          health, app_config (GET /app-config), auth_staff, auth_customer, me (PUT /device), admin_users,
     │   │                         admin_customers (revoke-access), dev (/_dev/otp, local uniquement)
     │   ├── i18n/fr.json          Gabarits de notification, libellés statut/règlement
     │   └── cli/                  gen_keys, create_superadmin, create_customer (dev)
@@ -102,6 +103,9 @@ scripts/recette_phase_b.ps1, scripts/acceptance_v1.ps1   Recettes API (Windows P
 
 Ajouts backend de la phase C : `app/api/schemas/orders.py`, `app/api/routers/{repair_orders,customers,admin}.py`,
 `app/services/{customers,repair_orders,workflow_actions,references,clock,notifications}.py`,
+Ajout de la spec 17 : `app/db/models/app_setting.py`, `app/services/app_settings.py`,
+`app/api/routers/app_config.py`, migration `0002_app_setting.py`, `web/src/features/admin/SettingsPage.tsx`,
+`mobile/src/api/config.ts`.
 `app/adapters/expo_push_sender.py`, `app/cli/{seed,export_openapi,purge_auth_data,check_push_receipts}.py`,
 `tests/integration/{helpers,test_orders_api,test_me_and_notifications,test_seed_and_openapi}.py`,
 `tests/unit/test_expo_push_sender.py`.

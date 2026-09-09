@@ -3,7 +3,14 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { RequestError } from "../../api/client";
-import { type OrderFilters, type OrderStatus, type OrderSummary, useOrderActions, useOrders } from "../../api/hooks";
+import {
+  type OrderFilters,
+  type OrderStatus,
+  type OrderSummary,
+  useOrderActions,
+  useOrders,
+  usePaymentModule,
+} from "../../api/hooks";
 import { ConfirmSheet, ErrorBanner, PaymentBadge, Spinner, StatusBadge } from "../../components/ui";
 import { formatDate, formatShortDate } from "../../lib/dates";
 import { formatPhone, vehicleLabel } from "../../lib/format";
@@ -35,6 +42,7 @@ export function OrdersListPage() {
   const [grouped, setGrouped] = useState(true);
   const [pending, setPending] = useState<OrderSummary | null>(null);
   const [actionError, setActionError] = useState<unknown>(null);
+  const paymentEnabled = usePaymentModule();
 
   const filters: OrderFilters = useMemo(
     () => ({ scope, late: late || undefined, search: search.trim() || undefined, status: status ? [status] : undefined }),
@@ -134,7 +142,7 @@ export function OrdersListPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <StatusBadge status={order.current_status} />
-                    <PaymentBadge status={order.payment_status} />
+                    {paymentEnabled ? <PaymentBadge status={order.payment_status} /> : null}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
