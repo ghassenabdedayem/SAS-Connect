@@ -12,4 +12,9 @@ config.resolver.nodeModulesPaths = [
   path.resolve(sharedApi, "node_modules"),
 ];
 
+// Metro sert le bundle web comme un script classique : une entrée ESM contenant `import.meta`
+// (zustand 5 via sa condition "import") y provoque une SyntaxError et une page blanche.
+// En désactivant la condition "import", les paquets retombent sur leur build CommonJS.
+config.resolver.unstable_conditionNames = ["require", "react-native", "browser"];
+
 module.exports = config;

@@ -54,6 +54,12 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 **Écart de forme signalé** : la documentation OpenAPI est servie sous `/api/v1/docs` (SPECS §7.1 écrit `/docs`). Volontaire : tout vit sous le préfixe versionné.
 
+**Deux défauts trouvés au démarrage réel de l'application client sur le web (page blanche), corrigés**
+1. `import.meta` : Metro sert le bundle web en script classique, mais retenait le build ESM de zustand 5 (condition `import`), qui contient `import.meta.env` → `SyntaxError`, rien ne montait. Correction dans `mobile/metro.config.js` : `resolver.unstable_conditionNames = ["require", "react-native", "browser"]`, les paquets retombent sur leur build CommonJS. Vérifié : plus aucune occurrence de `import.meta` hors commentaires, le bundle se parse comme script classique (l'ancien échouait à la ligne 106954), exports `android`, `ios` et `web` verts.
+2. Chargement infini : `expo-secure-store` n'a pas d'implémentation web (`export default {}`), la lecture du stockage échouait et `hydrated` ne passait jamais à `true`. Deux corrections dans `mobile/src/store/auth.ts` : `onRehydrateStorage` marque désormais l'hydratation terminée que la lecture réussisse ou non (un échec de stockage ne bloque plus l'application, y compris sur natif) ; **décision du propriétaire du 2026-09-10** : sur le web, les jetons restent en mémoire de l'onglet (jamais `localStorage`, SPECS D-15 intact sur natif) — un rechargement de page réclame une nouvelle connexion.
+
+Vérification du rendu (Chrome headless, `--dump-dom`) : back-office `http://localhost:5173` affiche l'écran de connexion (33 Ko de DOM) ; application client `http://localhost:8081` affiche « Suivez la réparation de votre véhicule », les champs immatriculation et téléphone et le bouton d'envoi du code.
+
 **Non vérifiable sans development build** : push réel (jeton Expo, réception, deep link), SecureStore natif, permission de notification. Voir la procédure de recette.
 
 ---

@@ -1,4 +1,5 @@
 import * as SecureStore from "expo-secure-store";
+import { Platform } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -23,6 +24,22 @@ const secureStorage = {
   removeItem: (name: string) => SecureStore.deleteItemAsync(name),
 };
 
+// `expo-secure-store` n'a pas d'implémentation web. Le web n'est qu'une cible de recette :
+// les jetons y restent en mémoire de l'onglet courant, jamais dans localStorage (décision du
+// 2026-09-10). Conséquence assumée : un rechargement de page réclame une nouvelle connexion.
+const memory = new Map<string, string>();
+const memoryStorage = {
+  getItem: async (name: string) => memory.get(name) ?? null,
+  setItem: async (name: string, value: string) => {
+    memory.set(name, value);
+  },
+  removeItem: async (name: string) => {
+    memory.delete(name);
+  },
+};
+
+const tokenStorage = Platform.OS === "web" ? memoryStorage : secureStorage;
+
 export const useAuth = create<AuthState>()(
   persist(
     (set): AuthState => ({
@@ -41,8 +58,10 @@ export const useAuth = create<AuthState>()(
     }),
     {
       name: "sas-connect-auth",
-      storage: createJSONStorage(() => secureStorage),
-      onRehydrateStorage: () => (state) => state && useAuth.setState({ hydrated: true }),
+      storage: createJSONStorage(() => tokenStorage),
+      // Appelé que la lecture ait réussi ou échoué : sans cela, une erreur de stockage
+      // laisserait l'application bloquée sur l'écran de chargement.
+      onRehydrateStorage: () => () => useAuth.setState({ hydrated: true }),
       partialize: (s) => ({
         accessToken: s.accessToken,
         refreshToken: s.refreshToken,
