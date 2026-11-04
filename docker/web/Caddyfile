@@ -1,0 +1,23 @@
+# Caddyfile — sert l'application web (fichiers statiques) et reverse-proxy /api vers le
+# backend, sous la même origine (comme le proxy Vite en local, SPECS §8.3) : le cookie de
+# rafraîchissement staff (HttpOnly, SameSite=strict) circule sans configuration CORS, et
+# l'app cliente ne pose pas de question de CORS non plus.
+#
+# SITE_ADDRESS (variable d'environnement, définie dans .env sur la VM) :
+#   - ":80"                pas de domaine encore : HTTP simple, pas de certificat
+#   - "app.mon-domaine.tn" domaine pointé vers la VM : HTTPS automatique (Let's Encrypt),
+#                          redirection HTTP -> HTTPS incluse
+{$SITE_ADDRESS}
+
+encode gzip zstd
+
+@api path /api/*
+handle @api {
+	reverse_proxy api:8000
+}
+
+handle {
+	root * /srv/web
+	try_files {path} /index.html
+	file_server
+}

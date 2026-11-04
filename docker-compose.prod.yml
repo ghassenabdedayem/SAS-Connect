@@ -1,0 +1,69 @@
+# Déploiement sur une VM unique (Docker Compose), hors périmètre v1 de SPECS.md §1.3
+# (« Déploiement cloud (GCP, Cloud Run, Cloud SQL) » y est explicitement listé) : décision du
+# propriétaire du projet, notée dans _ai/PROGRESS.md. Voir DEPLOY.md pour la procédure complète.
+#
+# Usage sur la VM (jamais en local — pour le développement, `docker-compose.yml` + `make dev`) :
+#   docker compose -f docker-compose.prod.yml pull
+#   docker compose -f docker-compose.prod.yml run --rm api alembic upgrade head
+#   docker compose -f docker-compose.prod.yml up -d
+#
+# Toutes les valeurs sensibles viennent de `.env` (jamais committé, voir .env.prod.example).
+
+services:
+  db:
+    image: postgres:17
+    container_name: sasconnect-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    volumes:
+      - sasconnect-db-data:/var/lib/postgresql/data
+      - ./docker/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    # Pas de port publié : jamais exposée à Internet. Accès ponctuel :
+    # `docker compose -f docker-compose.prod.yml exec db psql -U sasconnect_owner sasconnect`
+    networks: [internal]
+
+  api:
+    image: ${IMAGE_API}
+    container_name: sasconnect-api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://sasconnect_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB}
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+
+  web:
+    image: ${IMAGE_WEB}
+    container_name: sasconnect-web
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  sasconnect-db-data:
+  caddy-data:
+  caddy-config:

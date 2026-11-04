@@ -29,6 +29,156 @@ Une entrée par session de travail, la plus récente en haut. Une entrée par sp
 
 ---
 
+## 2026-09-13 — Authentification client par mot de passe — Hors périmètre, décision du propriétaire
+
+**Écart par rapport à SPECS.md** : §7.3/§8.2 spécifient l'authentification client par plaque +
+téléphone + OTP SMS. À la demande directe du propriétaire du projet, un second mécanisme est
+ajouté **en plus** (l'OTP n'est ni retiré ni modifié) : mot de passe attribué par l'agent à la
+création du client (ou après réinitialisation), pour démarrer sans passerelle SMS réelle
+(aucune retenue, hors périmètre, `CLAUDE.md` interdit d'en inventer une). Réversible : les deux
+mécanismes coexistent, l'un ou l'autre peut être retiré plus tard sans rien casser.
+
+**Fait — backend**
+- Migration `0003_customer_password_auth.py` : colonne `customer.password_hash` (nullable),
+  table append-only `customer_login_attempt` (symétrique de `staff_login_attempt`).
+- `Customer.password_hash`, énum `CustomerLoginOutcome`, `generate_temporary_password()`
+  (`app/domain/crypto.py`, alphabet sans caractères ambigus).
+- `auth_customer.login_with_password()` : même identité (plaque+téléphone), Argon2id
+  (`PasswordHasher`, réutilisé tel quel depuis le staff), limite de débit par téléphone/IP
+  (`customer_login_limit_per_phone_15m`=5, `_per_ip_15m`=20), erreur générique
+  `INVALID_CREDENTIALS` (pas de distinction identité inconnue / mauvais mot de passe / aucun
+  mot de passe attribué — même temps de réponse, hash factice).
+- Route `POST /auth/customer/login` (plaque, téléphone, mot de passe, appareil) → même
+  `CustomerTokenOut` que `/otp/verify`.
+- `customers_service.create_customer()` génère et hache le mot de passe temporaire, le renvoie
+  en clair une seule fois (`CustomerCreated.temporary_password`, réponse de `POST /customers`
+  et de `POST /repair-orders` quand un nouveau client est créé via l'assistant,
+  `RepairOrderDetail.customer_temporary_password`) ; jamais stocké ni relogué en clair.
+- `POST /customers/{id}/reset-password` (staff, pas seulement admin) : nouveau mot de passe
+  temporaire, l'ancien devient immédiatement inutilisable.
+- CLI `create_customer` : génère aussi un mot de passe temporaire, l'affiche au terminal.
+- Tests (`tests/integration/test_auth_customer.py`, +8) : connexion réussie, erreur générique
+  partagée (mauvais mot de passe / plaque inconnue / téléphone inconnu), client sans mot de
+  passe attribué, limite de débit par téléphone et par IP, création → mot de passe utilisable,
+  réinitialisation → ancien mot de passe invalidé.
+
+**Fait — web (back-office)** : bouton « Nouveau mot de passe » sur la fiche client (tout agent,
+pas seulement le super admin), affiché une fois dans un bandeau avec confirmation de lecture ;
+assistant de création de dossier : même bandeau après création d'un nouveau client.
+
+**Fait — mobile (app cliente)** : écran de connexion unique (plaque + téléphone + mot de passe),
+remplace les écrans OTP + bouton de développement. Catalogue `fr` mis à jour en conséquence.
+
+**Vérification**
+- `make lint` (ruff, mypy --strict, interdiction de float) → vert.
+- `make test` → 368 passés (361 + 8 nouveaux).
+- `alembic check` → aucune opération manquante (modèle ↔ migrations synchronisés).
+- `shared/api` régénéré depuis l'OpenAPI à jour.
+- `web` : `typecheck`, `lint`, `test`, `build` → verts.
+- `mobile` : `typecheck` → vert ; `npx expo export --platform web` → vert.
+
+**Non fait, volontairement** : aucune passerelle SMS (toujours hors périmètre) ; pas de
+changement de mot de passe en libre-service par le client lui-même (uniquement attribué ou
+réinitialisé par un agent, conformément à la demande) ; pas de politique de complexité ou
+d'expiration sur le mot de passe temporaire généré (alphabet et longueur fixes, jugé suffisant
+pour un mot de passe attribué et à usage temporaire).
+
+---
+
+## 2026-09-13 — Déploiement VM GCP + CI/CD GitHub Actions — Hors périmètre, décision du propriétaire
+
+**Écart par rapport à SPECS.md** : §1.3 liste explicitement « Déploiement cloud (GCP, Cloud
+Run, Cloud SQL) » comme hors périmètre v1. Fait quand même à la demande directe du propriétaire
+du projet (pas une décision prise en cours de spec) : voir `DEPLOY.md` pour le détail et la
+justification. Architecture volontairement minimale (une VM, PostgreSQL en conteneur dessus,
+pas de service managé) pour rester proche de l'existant (`docker-compose.yml`) plutôt que
+d'ajouter une dépendance Cloud SQL/Cloud Run hors SPECS.
+
+**Fait**
+- `docker-compose.prod.yml` : `db` (réseau interne, aucun port publié), `api` (image
+  `ghcr.io/<owner>/<repo>/api`), `web` (Caddy — fichiers statiques + reverse-proxy `/api/*`,
+  même origine que le back-office, TLS automatique dès qu'un domaine est renseigné).
+- `docker/web/Dockerfile`, `docker/web/Caddyfile`.
+- `.env.prod.example` : modèle de configuration VM (jamais committé en `.env`).
+- `.github/workflows/ci-cd.yml` : lint + tests backend (PostgreSQL réel en service GitHub
+  Actions, mêmes identifiants que `docker/db/init`), typecheck/lint/tests/build web, typecheck
+  mobile ; sur `main` uniquement : construction et publication des images sur GHCR, puis
+  déploiement par SSH (`pull`, `alembic upgrade head`, `up -d`).
+- `DEPLOY.md` : procédure complète (création VM, pare-feu, clé SSH de déploiement,
+  authentification GHCR sur la VM, secrets GitHub, premier déploiement manuel, bascule
+  domaine/HTTPS, sauvegarde `pg_dump`).
+- `README.md` : pointeur vers `DEPLOY.md`.
+
+**Défaut bloquant identifié, non contourné** : le démarrage refuse `APP_ENV=production` avec
+`SMS_PROVIDER=log` (`backend/app/core/config.py::check_startup_guards`, SPECS §10.4) — la seule
+valeur implémentée en v1, aucune passerelle SMS n'ayant été retenue (hors périmètre ; interdiction
+d'en inventer une, `CLAUDE.md`). Déploiement fait en `APP_ENV=staging` (mêmes exigences que
+`production` sauf celle-ci). Conséquence assumée : le back-office fonctionne pleinement,
+l'authentification OTP de l'app cliente est inutilisable par de vrais clients tant qu'aucune
+passerelle SMS réelle n'est implémentée — le code OTP ne part que dans les journaux du
+conteneur `api`.
+
+**Non fait, volontairement** : sauvegardes automatisées (seule une commande manuelle est
+documentée dans `DEPLOY.md`), haute disponibilité, Cloud SQL/service managé, domaine et HTTPS
+(en attente qu'un nom de domaine soit disponible — la procédure est prête, §8 de `DEPLOY.md`).
+
+---
+
+## 2026-09-09 — spec_18_applicabilite_simplifiee — Fait
+
+**Contexte**
+Demande du propriétaire : simplifier l'applicabilité des étapes conditionnelles. Deux points,
+la réponse à la question posée faisant foi : (1) l'applicabilité se déclare à la création, se
+modifie librement pendant `DIAGNOSTIC`, **et est rappelée pour validation au moment d'avancer
+hors de `DIAGNOSTIC`** ; (2) **aucun commentaire obligatoire** sur un changement d'applicabilité.
+La correction de *statut* garde son commentaire obligatoire, ainsi que l'annulation et le retour
+arrière de règlement.
+
+**Fait**
+- `SPECS.md` : décisions [D-40] (aucun commentaire obligatoire sur l'applicabilité) et [D-41]
+  (cycle de vie de l'applicabilité, validation à la sortie du diagnostic) ; §1.2, §3.2 (P13),
+  §5.7, §6.6 (tableau + tableau du cycle de vie), §7.7 (retrait de `422 COMMENT_REQUIRED` sur la
+  route d'applicabilité), §12 (specs 12 et 13) mis à jour.
+- Backend : `set_applicability` ne demande plus de commentaire dans aucune phase
+  (`app/domain/workflow.py`). Aucun changement de schéma, de migration ni d'OpenAPI : le champ
+  `comment` était déjà facultatif dans `ApplicabilityIn`, et le code `COMMENT_REQUIRED` reste
+  utilisé par `correct-status`, `cancel` et le retour arrière de règlement.
+- Web : nouveau composant partagé `web/src/features/orders/AdvanceSheet.tsx` — feuille de
+  confirmation de l'action « Avancer » qui, depuis `DIAGNOSTIC`, rappelle les trois étapes
+  conditionnelles, modifiables sur place ; les écarts partent en `PUT .../applicability` puis
+  l'avancement suit. Utilisé par `OrdersListPage` et `OrderDetailPage` (l'action reste en
+  2 interactions). `useOrder(id, enabled)` accepte désormais d'être désactivé. Le champ
+  commentaire de l'applicabilité est étiqueté « Commentaire » (facultatif) au lieu de
+  « Commentaire (obligatoire) ». Trois clés i18n ajoutées.
+- Mobile : aucun changement (lecture seule).
+
+**Vérification**
+- `uv run pytest -q` → `361 passed in 19.89s` (PostgreSQL Docker `sasconnect-db`).
+- `uv run ruff check .` → `All checks passed!` ; `uv run ruff format --check .` → `107 files
+  already formatted` ; `uv run mypy` → `Success: no issues found in 80 source files`.
+- `npm run typecheck` (web) → sans erreur ; `npm run lint` → sans erreur ; `npm test` →
+  `3 passed` ; `npm run build` → `built in 745ms`.
+- Tests mis à jour : `test_applicability_after_diagnostic_requires_super_admin` (le refus
+  `APPLICABILITY_LOCKED` pour l'agent reste), nouveau `test_applicability_never_requires_a_comment`,
+  et `test_applicability_rules_by_role` vérifie qu'un changement admin sans commentaire renvoie
+  `200` avec `comment: null`.
+
+**Écarts par rapport à SPECS.md**
+- Aucun : `SPECS.md` a été modifié en premier (décisions D-40 et D-41), avec l'accord explicite
+  du propriétaire recueilli avant l'implémentation.
+
+**Défauts de questions ouvertes appliqués**
+- Aucun.
+
+**Reste à faire / blocages**
+- La validation à la sortie du diagnostic reste **deux appels API distincts** (applicabilité puis
+  avancement) : si le second échoue, les changements d'applicabilité restent enregistrés. C'est
+  volontaire (ils sont vrais indépendamment de l'avancement) et l'historique en garde la trace.
+- Recette manuelle de la phase D à rejouer sur le nouveau parcours d'avancement depuis
+  `DIAGNOSTIC`.
+
+---
+
 ## 2026-09-09 — spec_17_modules_optionnels — Fait
 
 **Contexte**
@@ -86,6 +236,25 @@ explicitement choisi cette option ; l'option « suppression pure et simple » a 
 **Reste à faire**
 - Rejouer la recette manuelle de la phase D avec le module désactivé, pour confirmer qu'aucun
   écran ne mentionne le règlement.
+
+---
+
+## 2026-09-09 — Correctif : CORS absent, connexion impossible depuis l'application client sur le web — Fait
+
+**Défaut**
+- `app/main.py` n'ajoutait **aucun** `CORSMiddleware` : `Settings.cors_origin_list` (SPECS §10.5) existait mais n'était lu nulle part. Sans conséquence pour le back-office (proxy Vite, même origine) ni pour l'app mobile native (non soumise à CORS), mais l'application client servie par Expo Web sur `http://localhost:8081` voyait tous ses appels vers `http://localhost:8000` refusés au contrôle préalable : `POST /auth/customer/otp/request` → « No 'Access-Control-Allow-Origin' header ».
+
+**Fait**
+- `app/main.py` : `CORSMiddleware` monté quand `CORS_ORIGINS` est non vide (origines explicites, `allow_credentials=True`), ajouté après `RequestIdMiddleware` donc exécuté en premier — la requête `OPTIONS` de contrôle préalable est traitée avant tout autre intergiciel. Liste vide = aucun intergiciel, comportement de production inchangé.
+- `.env` et `.env.example` : `CORS_ORIGINS=http://localhost:8081` (Expo Web local), avec le commentaire d'usage.
+
+**Vérification**
+- Contrôle préalable réel sur l'application assemblée : `OPTIONS /api/v1/auth/customer/otp/request` avec `Origin: http://localhost:8081` → `200`, `access-control-allow-origin: http://localhost:8081`, `access-control-allow-credentials: true`, `access-control-allow-headers: content-type`.
+- `ruff check` → *All checks passed!* ; `ruff format --check` → *80 files already formatted* ; `mypy --strict` → *Success: no issues found in 80 source files*.
+
+**Écarts par rapport à SPECS.md** : aucun (SPECS §10.5 était spécifié mais non implémenté ; c'est maintenant le cas).
+
+**Pas fait, volontairement** : aucune passerelle SMS, aucune authentification client par mot de passe. `SMS_PROVIDER=log` : en local le code OTP n'est jamais envoyé, il est lu par le bouton « Récupérer le code (dev) » de l'écran OTP ou par `make dev-otp phone=...`. Une connexion client par mot de passe serait un changement de SPECS §7.3/§8.2 (décision du propriétaire).
 
 ---
 

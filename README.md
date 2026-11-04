@@ -109,6 +109,11 @@ make acceptance        # scénario d'acceptation v1 au niveau API (Windows Power
 Comptes du seed : `admin` / `Admin-Demo-2026!` (super admin), `amel` / `Agent-Demo-2026!` (agent actif),
 `karim` (agent en attente de validation). Client témoin : plaque `123 TU 4567`, téléphone `20 123 456`.
 
+## Déploiement
+
+Hors périmètre v1 (`SPECS.md` §1.3), ajouté sur décision du propriétaire du projet : voir
+[`DEPLOY.md`](DEPLOY.md) (VM GCP unique, Docker Compose, CI/CD GitHub Actions).
+
 ## Structure
 
 ```
