@@ -12,6 +12,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import register_exception_handlers
 from app.api.routers import (
@@ -85,6 +86,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.container = container
     app.add_middleware(RequestIdMiddleware)
+    # SPECS §10.5 : origines explicitement listées dans CORS_ORIGINS. Ajouté en dernier donc
+    # exécuté en premier : la requête OPTIONS de contrôle préalable est traitée d'abord.
+    origins = settings.cors_origin_list
+    if origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
     register_exception_handlers(app)
     app.include_router(build_api_router(settings), prefix=API_PREFIX)
     return app
