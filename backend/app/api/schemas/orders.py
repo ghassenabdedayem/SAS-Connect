@@ -123,6 +123,17 @@ class CustomerView(BaseModel):
     updated_at: datetime
 
 
+# Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP de
+# SPECS §7.3/§8.2, décision du propriétaire. Le mot de passe en clair n'apparaît qu'une seule
+# fois, dans la réponse de création (ou de réinitialisation) — jamais stocké ni relu ensuite.
+class CustomerCreated(CustomerView):
+    temporary_password: str
+
+
+class CustomerPasswordReset(BaseModel):
+    temporary_password: str
+
+
 class CustomerListItem(CustomerView):
     vehicles_count: int
 
@@ -231,6 +242,9 @@ class RepairOrderDetail(RepairOrderSummary):
     release_window_history: list[ReleaseWindowEntry]
     payment_history: list[PaymentHistoryEntry]
     applicability_history: list[ApplicabilityEntry]
+    # Écart signalé (PROGRESS.md) : authentification client par mot de passe. Renseigné une
+    # seule fois, uniquement dans la réponse de création d'un nouveau client via l'assistant.
+    customer_temporary_password: str | None = None
 
 
 class VehicleSheet(VehicleWithCustomer):

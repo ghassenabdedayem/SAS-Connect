@@ -96,6 +96,11 @@ class Settings(BaseSettings):
     otp_verify_limit_per_phone_15m: int = 15
     otp_verify_limit_per_ip_15m: int = 50
 
+    # --- Connexion client par mot de passe --- écart signalé (PROGRESS.md) : en plus de l'OTP
+    # ci-dessus, décision du propriétaire du projet. Mêmes ordres de grandeur que le login staff.
+    customer_login_limit_per_phone_15m: int = 5
+    customer_login_limit_per_ip_15m: int = 20
+
     # --- Jetons (SPECS §8.4) -----------------------------------------------------------------
     access_token_ttl_customer_seconds: int = 900
     refresh_token_ttl_customer_days: int = 180

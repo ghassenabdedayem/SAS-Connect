@@ -109,6 +109,16 @@ class StaffLoginOutcome(StrEnum):
     REGISTERED = "REGISTERED"
 
 
+class CustomerLoginOutcome(StrEnum):
+    """Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de
+    l'OTP de SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du
+    propriétaire du projet."""
+
+    SUCCESS = "SUCCESS"
+    BAD_CREDENTIALS = "BAD_CREDENTIALS"
+    RATE_LIMITED = "RATE_LIMITED"
+
+
 class NotificationStatus(StrEnum):
     PENDING = "PENDING"
     SENT = "SENT"

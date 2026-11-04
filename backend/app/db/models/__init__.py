@@ -2,7 +2,13 @@
 
 from app.db.models.app_setting import PAYMENT_MODULE_KEY, AppSetting
 from app.db.models.app_user import AppUser
-from app.db.models.auth import OtpAttempt, OtpChallenge, RefreshToken, StaffLoginAttempt
+from app.db.models.auth import (
+    CustomerLoginAttempt,
+    OtpAttempt,
+    OtpChallenge,
+    RefreshToken,
+    StaffLoginAttempt,
+)
 from app.db.models.customer import Customer, CustomerDevice
 from app.db.models.history import (
     PaymentStatusHistory,
@@ -20,6 +26,7 @@ __all__ = [
     "AppUser",
     "Customer",
     "CustomerDevice",
+    "CustomerLoginAttempt",
     "NotificationLog",
     "OtpAttempt",
     "OtpChallenge",

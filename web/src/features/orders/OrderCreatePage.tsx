@@ -58,7 +58,13 @@ export function OrderCreatePage() {
       };
       const created = unwrap(await api.POST("/api/v1/repair-orders", { body }));
       await invalidate(created.id);
-      navigate(`/orders/${created.id}`);
+      // Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de
+      // l'OTP de SPECS §7.3/§8.2 — présent uniquement quand un nouveau client vient d'être créé.
+      navigate(`/orders/${created.id}`, {
+        state: created.customer_temporary_password
+          ? { customerTemporaryPassword: created.customer_temporary_password }
+          : undefined,
+      });
     } catch (err) {
       setError(err);
     } finally {

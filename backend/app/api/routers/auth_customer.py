@@ -7,7 +7,14 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, BackgroundTasks, Response, status
 
 from app.api.deps import ClientIpDep, ContainerDep, SessionDep, TokenCodecDep, UserAgentDep
-from app.api.schemas.auth import CustomerRef, CustomerTokenOut, OtpRequestIn, OtpVerifyIn, RefreshIn
+from app.api.schemas.auth import (
+    CustomerPasswordLoginIn,
+    CustomerRef,
+    CustomerTokenOut,
+    OtpRequestIn,
+    OtpVerifyIn,
+    RefreshIn,
+)
 from app.api.schemas.common import MessageOut
 from app.services import auth_customer
 
@@ -60,6 +67,32 @@ async def verify_otp(
         plate_raw=data.plate,
         phone_raw=data.phone,
         code=data.code,
+        device=data.device,
+        ip=ip,
+        user_agent=agent,
+        container=container,
+        codec=codec,
+        now=datetime.now(UTC),
+    )
+    return _session_out(customer_session)
+
+
+@router.post("/login", response_model=CustomerTokenOut)
+async def login(
+    data: CustomerPasswordLoginIn,
+    session: SessionDep,
+    container: ContainerDep,
+    codec: TokenCodecDep,
+    ip: ClientIpDep,
+    agent: UserAgentDep,
+) -> CustomerTokenOut:
+    """Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+    ci-dessus (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire."""
+    customer_session = await auth_customer.login_with_password(
+        session,
+        plate_raw=data.plate,
+        phone_raw=data.phone,
+        password=data.password,
         device=data.device,
         ip=ip,
         user_agent=agent,

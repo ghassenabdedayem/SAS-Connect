@@ -20,6 +20,8 @@ export function CustomerPage() {
   const [vehicle, setVehicle] = useState({ plate: "", make: "", model: "", color: "", year: "" });
   const [addingVehicle, setAddingVehicle] = useState(false);
   const [revoke, setRevoke] = useState(false);
+  const [resetPassword, setResetPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState<unknown>(null);
 
@@ -68,6 +70,21 @@ export function CustomerPage() {
     }
   }
 
+  // Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+  // de SPECS §7.3/§8.2, décision du propriétaire du projet.
+  async function doResetPassword() {
+    setError(null);
+    try {
+      const body = unwrap(
+        await api.POST("/api/v1/customers/{customer_id}/reset-password", { params: { path: { customer_id: id } } }),
+      );
+      setNewPassword(body.temporary_password);
+      setResetPassword(false);
+    } catch (err) {
+      setError(err);
+    }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -91,6 +108,9 @@ export function CustomerPage() {
           >
             {t("customer.edit")}
           </button>
+          <button type="button" className="btn-secondary" onClick={() => setResetPassword(true)}>
+            {t("customer.resetPassword")}
+          </button>
           {isSuperAdmin(user) ? (
             <button type="button" className="btn-danger" onClick={() => setRevoke(true)}>
               {t("customer.revokeAccess")}
@@ -100,6 +120,16 @@ export function CustomerPage() {
       </div>
       <ErrorBanner error={error} />
       {message ? <p className="rounded-lg bg-green-50 px-3 py-2 text-green-800">{message}</p> : null}
+      {newPassword ? (
+        <div className="card space-y-2 border-2 border-amber-400 bg-amber-50">
+          <h2 className="font-semibold">{t("customer.newPasswordTitle")}</h2>
+          <p className="text-sm text-slate-700">{t("customer.newPasswordHint")}</p>
+          <p className="select-all rounded-lg bg-white px-3 py-2 font-mono text-lg tracking-wide">{newPassword}</p>
+          <button type="button" className="btn-primary" onClick={() => setNewPassword(null)}>
+            {t("customer.newPasswordAcknowledge")}
+          </button>
+        </div>
+      ) : null}
 
       {editing ? (
         <form onSubmit={save} className="card grid gap-3 sm:grid-cols-4">
@@ -172,6 +202,7 @@ export function CustomerPage() {
       </section>
 
       <ConfirmSheet open={revoke} title={t("customer.revokeTitle")} body={t("customer.revokeBody")} danger onConfirm={revokeAccess} onClose={() => setRevoke(false)} />
+      <ConfirmSheet open={resetPassword} title={t("customer.resetPasswordTitle")} body={t("customer.resetPasswordBody")} onConfirm={doResetPassword} onClose={() => setResetPassword(false)} />
     </div>
   );
 }

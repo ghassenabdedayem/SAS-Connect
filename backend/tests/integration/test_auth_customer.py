@@ -444,3 +444,135 @@ def test_startup_refused_with_exposure_outside_local() -> None:
     settings = make_settings(app_env="staging", dev_otp_exposure_enabled=True, cookie_secure=True)
     with pytest.raises(ConfigurationError):
         create_app(settings)
+
+
+# --- Authentification par mot de passe -------------------------------------------------------
+# Écart signalé (PROGRESS.md 2026-09-13) : en plus de l'OTP ci-dessus (aucune passerelle SMS
+# retenue pour le démarrage), décision du propriétaire du projet.
+
+CUSTOMER_PASSWORD = "Mdp-Client-Temporaire-01"
+
+
+async def set_customer_password(
+    session: AsyncSession,
+    customer: Customer,
+    app_settings: Settings,
+    password: str = CUSTOMER_PASSWORD,
+) -> None:
+    customer.password_hash = get_password_hasher(app_settings).hash(password)
+    await session.commit()
+
+
+async def login_password(
+    client: httpx.AsyncClient,
+    plate: str = PLATE,
+    phone: str = PHONE,
+    password: str = CUSTOMER_PASSWORD,
+) -> httpx.Response:
+    return await client.post(
+        "/api/v1/auth/customer/login",
+        json={"plate": plate, "phone": phone, "password": password, "device": DEVICE},
+    )
+
+
+async def test_login_with_password_success(
+    client: httpx.AsyncClient, session: AsyncSession, seeded: dict[str, Any], app_settings: Settings
+) -> None:
+    await set_customer_password(session, seeded["customer"], app_settings)
+    response = await login_password(client)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["customer"]["id"] == str(seeded["customer"].id)
+    assert "access_token" in body and "refresh_token" in body
+
+
+async def test_login_with_password_wrong_password_and_unknown_identity_share_one_error(
+    client: httpx.AsyncClient, session: AsyncSession, seeded: dict[str, Any], app_settings: Settings
+) -> None:
+    await set_customer_password(session, seeded["customer"], app_settings)
+    wrong_password = await login_password(client, password="pas-le-bon-mot-de-passe")
+    unknown_plate = await login_password(client, plate="999 TU 9999")
+    unknown_phone = await login_password(client, phone="20 999 999")
+    for response in (wrong_password, unknown_plate, unknown_phone):
+        assert response.status_code == 401
+        assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+
+async def test_login_with_password_when_none_assigned(
+    client: httpx.AsyncClient, seeded: dict[str, Any]
+) -> None:
+    """Client créé (ou migré) sans mot de passe : refus générique, pas de distinction observable."""
+    response = await login_password(client)
+    assert response.status_code == 401
+    assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+
+async def test_login_password_rate_limit_per_phone(
+    client: httpx.AsyncClient, seeded: dict[str, Any], app_settings: Settings
+) -> None:
+    for _ in range(app_settings.customer_login_limit_per_phone_15m):
+        assert (await login_password(client, password="x")).status_code == 401
+    blocked = await login_password(client, password="x")
+    assert blocked.status_code == 429
+    assert blocked.json()["code"] == "RATE_LIMITED"
+
+
+async def test_login_password_rate_limit_per_ip(
+    app: FastAPI, seeded: dict[str, Any], app_settings: Settings
+) -> None:
+    async with client_from(app, "203.0.113.9") as attacker:
+        for i in range(app_settings.customer_login_limit_per_ip_15m):
+            response = await login_password(
+                attacker, plate=f"{i:03d} TU {i:04d}", phone=f"20 {i:03d} 222", password="x"
+            )
+            assert response.status_code == 401
+        blocked = await login_password(
+            attacker, plate="700 TU 7000", phone="20 700 222", password="x"
+        )
+    assert blocked.status_code == 429
+
+
+async def test_create_customer_returns_password_usable_to_login(
+    client: httpx.AsyncClient, seeded: dict[str, Any]
+) -> None:
+    headers = bearer(await login(client, seeded["admin"]))
+    created = await client.post(
+        "/api/v1/customers",
+        json={"first_name": "Sami", "last_name": "Trabelsi", "phone": "20 555 666"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    temporary_password = body["temporary_password"]
+    assert temporary_password and len(temporary_password) >= 8
+
+    customer_id = body["id"]
+    vehicle = await client.post(
+        f"/api/v1/customers/{customer_id}/vehicles",
+        json={"plate": "741 TU 8520", "make": "Kia", "model": "Picanto"},
+        headers=headers,
+    )
+    assert vehicle.status_code == 201, vehicle.text
+
+    logged_in = await login_password(
+        client, plate="741 TU 8520", phone="20 555 666", password=temporary_password
+    )
+    assert logged_in.status_code == 200, logged_in.text
+
+
+async def test_reset_customer_password_invalidates_the_previous_one(
+    client: httpx.AsyncClient, session: AsyncSession, seeded: dict[str, Any], app_settings: Settings
+) -> None:
+    await set_customer_password(session, seeded["customer"], app_settings)
+    assert (await login_password(client)).status_code == 200
+
+    headers = bearer(await login(client, seeded["admin"]))
+    reset = await client.post(
+        f"/api/v1/customers/{seeded['customer'].id}/reset-password", headers=headers
+    )
+    assert reset.status_code == 200, reset.text
+    new_password = reset.json()["temporary_password"]
+    assert new_password != CUSTOMER_PASSWORD
+
+    assert (await login_password(client)).status_code == 401
+    assert (await login_password(client, password=new_password)).status_code == 200

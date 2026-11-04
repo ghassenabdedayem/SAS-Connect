@@ -115,16 +115,27 @@ def order_state(bundle: OrderBundle) -> workflow.OrderState:
 
 async def create_order(
     session: AsyncSession, data: OrderCreateIn, author: AppUser, settings: Settings, now: datetime
-) -> OrderBundle:
+) -> tuple[OrderBundle, str | None]:
+    customer_temporary_password: str | None = None
     if isinstance(data.customer, ExistingRef):
         customer = await customers_service.get_customer(session, data.customer.id)
     else:
-        customer = await customers_service.create_customer(session, data.customer, author)
+        customer, customer_temporary_password = await customers_service.create_customer(
+            session, data.customer, author, settings
+        )
 
     if isinstance(data.vehicle, ExistingRef):
         vehicle = await customers_service.get_vehicle(session, data.vehicle.id)
         if vehicle.customer_id != customer.id:
-            raise AppError("VALIDATION_ERROR", "vehicle does not belong to this customer")
+            raise AppError(
+                "VALIDATION_ERROR",
+                "vehicle does not belong to this customer",
+                details={
+                    "errors": [
+                        {"field": "vehicle", "reason": "vehicle does not belong to this customer"}
+                    ]
+                },
+            )
     else:
         vehicle = await customers_service.create_vehicle(session, customer, data.vehicle, author)
 
@@ -192,7 +203,16 @@ async def create_order(
     bundle = OrderBundle(order=order, vehicle=vehicle, customer=customer, steps=steps)
     if data.order.release_min is not None or data.order.release_max is not None:
         if data.order.release_min is None or data.order.release_max is None:
-            raise AppError("VALIDATION_ERROR", "release_min and release_max go together")
+            raise AppError(
+                "VALIDATION_ERROR",
+                "release_min and release_max go together",
+                details={
+                    "errors": [
+                        {"field": "release_min", "reason": "both bounds are required"},
+                        {"field": "release_max", "reason": "both bounds are required"},
+                    ]
+                },
+            )
         change = workflow.set_release_window(
             order_state(bundle), author.role, data.order.release_min, data.order.release_max
         )
@@ -209,7 +229,7 @@ async def create_order(
             )
         )
     await session.commit()
-    return bundle
+    return bundle, customer_temporary_password
 
 
 # --- Listes -----------------------------------------------------------------------------------
@@ -362,7 +382,11 @@ async def _authors(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID
 
 
 async def detail(
-    session: AsyncSession, bundle: OrderBundle, settings: Settings
+    session: AsyncSession,
+    bundle: OrderBundle,
+    settings: Settings,
+    *,
+    customer_temporary_password: str | None = None,
 ) -> RepairOrderDetail:
     order = bundle.order
     status_rows = (
@@ -471,6 +495,7 @@ async def detail(
             )
             for r in applicability_rows
         ],
+        customer_temporary_password=customer_temporary_password,
     )
 
 

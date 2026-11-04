@@ -157,6 +157,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/customer/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login
+         * @description Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+         *     ci-dessus (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire.
+         */
+        post: operations["login_api_v1_auth_customer_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/customer/refresh": {
         parameters: {
             query?: never;
@@ -408,6 +429,27 @@ export interface paths {
         put?: never;
         /** Create Customer */
         post: operations["create_customer_api_v1_customers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Customer Password
+         * @description Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+         *     de SPECS §7.3/§8.2, décision du propriétaire.
+         */
+        post: operations["reset_customer_password_api_v1_customers__customer_id__reset_password_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -738,6 +780,34 @@ export interface components {
             comment: string;
             to_status: components["schemas"]["OrderStatus"];
         };
+        /** CustomerCreated */
+        CustomerCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** First Name */
+            first_name: string;
+            /** Last Name */
+            last_name: string;
+            /** Phone */
+            phone: string;
+            /** Preferred Language */
+            preferred_language: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Temporary Password */
+            temporary_password: string;
+        };
         /** CustomerIn */
         CustomerIn: {
             /** First Name */
@@ -845,6 +915,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** CustomerPasswordLoginIn */
+        CustomerPasswordLoginIn: {
+            /** Plate */
+            plate: string;
+            /** Phone */
+            phone: string;
+            /** Password */
+            password: string;
+            device: components["schemas"]["DeviceIn"];
+        };
+        /** CustomerPasswordReset */
+        CustomerPasswordReset: {
+            /** Temporary Password */
+            temporary_password: string;
         };
         /** CustomerRef */
         CustomerRef: {
@@ -1406,6 +1491,8 @@ export interface components {
             payment_history: components["schemas"]["PaymentHistoryEntry"][];
             /** Applicability History */
             applicability_history: components["schemas"]["ApplicabilityEntry"][];
+            /** Customer Temporary Password */
+            customer_temporary_password?: string | null;
         };
         /** RepairOrderSummary */
         RepairOrderSummary: {
@@ -1921,6 +2008,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OtpVerifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_customer_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerPasswordLoginIn"];
             };
         };
         responses: {
@@ -2471,7 +2591,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CustomerView"];
+                    "application/json": components["schemas"]["CustomerCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_customer_password_api_v1_customers__customer_id__reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPasswordReset"];
                 };
             };
             /** @description Validation Error */

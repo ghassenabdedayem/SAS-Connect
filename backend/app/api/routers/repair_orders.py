@@ -66,13 +66,15 @@ async def create_order(
     container: ContainerDep,
     principal: StaffDep,
 ) -> RepairOrderDetail:
-    bundle = await repair_orders.create_order(
+    bundle, customer_temporary_password = await repair_orders.create_order(
         session, data, principal.user, container.settings, utcnow()
     )
     notifications.schedule(
         background, container, bundle.order.id, notifications.Template.ORDER_CREATED
     )
-    return await repair_orders.detail(session, bundle, container.settings)
+    return await repair_orders.detail(
+        session, bundle, container.settings, customer_temporary_password=customer_temporary_password
+    )
 
 
 @router.get("/{order_id}", response_model=RepairOrderDetail)

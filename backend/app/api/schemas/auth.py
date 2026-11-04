@@ -97,6 +97,13 @@ class OtpVerifyIn(OtpRequestIn):
     device: DeviceIn
 
 
+# Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP de
+# SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire.
+class CustomerPasswordLoginIn(OtpRequestIn):
+    password: str = Field(min_length=1, max_length=128)
+    device: DeviceIn
+
+
 class CustomerRef(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

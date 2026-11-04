@@ -3,14 +3,40 @@ import { useTranslation } from "react-i18next";
 
 import { RequestError } from "../api/client";
 
+/**
+ * Champs refusés par le serveur (SPECS §7.1 : `details.errors[].field`). Les chemins Pydantic
+ * portent le nom du modèle de l'union (`vehicle.VehicleIn.plate`) : on ne garde que le dernier
+ * segment en minuscules. Les erreurs de la branche `ExistingRef` d'une union sont du bruit :
+ * elles décrivent la branche que le formulaire n'a pas utilisée.
+ */
+function invalidFields(error: unknown): string[] {
+  if (!(error instanceof RequestError)) return [];
+  const raw = (error.error?.details as { errors?: unknown } | undefined)?.errors;
+  if (!Array.isArray(raw)) return [];
+  const paths = raw
+    .map((item) => (item as { field?: unknown } | null)?.field)
+    .filter((field): field is string => typeof field === "string" && field.length > 0)
+    .filter((field) => !field.includes("ExistingRef"))
+    .map((field) => field.split(".").filter((part) => !/^[A-Z]/.test(part)).pop() ?? field);
+  return [...new Set(paths)];
+}
+
 export function ErrorBanner({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (!error) return null;
   const code = error instanceof RequestError ? error.code : "UNKNOWN";
   const message = t(`errors.${code}`, { defaultValue: t("app.unknownError") });
+  const fields = invalidFields(error);
   return (
     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-      {message}
+      <p>{message}</p>
+      {fields.length > 0 ? (
+        <p className="mt-1">
+          {t("app.invalidFields", {
+            fields: fields.map((field) => t(`fields.${field}`, { defaultValue: field })).join(", "),
+          })}
+        </p>
+      ) : null}
     </div>
   );
 }

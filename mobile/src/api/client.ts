@@ -3,7 +3,6 @@ import { asApiError, createApiClient, type ApiError } from "@sas-connect/api-cli
 import { useAuth } from "../store/auth";
 
 export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:8000";
-export const DEV_OTP_ENABLED = __DEV__ && process.env.EXPO_PUBLIC_DEV_OTP_ENABLED === "true";
 
 let refreshing: Promise<string | null> | null = null;
 

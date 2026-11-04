@@ -16,10 +16,11 @@ from app.api.schemas.auth import DeviceIn, DeviceUpdateIn
 from app.core.config import Settings
 from app.core.container import Container
 from app.core.errors import AppError, not_found
-from app.core.security import TokenCodec
+from app.core.security import TokenCodec, get_password_hasher
 from app.db.models import (
     Customer,
     CustomerDevice,
+    CustomerLoginAttempt,
     NotificationLog,
     OtpAttempt,
     OtpChallenge,
@@ -28,6 +29,7 @@ from app.db.models import (
 from app.domain.crypto import generate_otp_code, hash_otp
 from app.domain.crypto import verify_otp as verify_otp_hash
 from app.domain.enums import (
+    CustomerLoginOutcome,
     NotificationChannel,
     NotificationStatus,
     NotificationTemplate,
@@ -55,6 +57,9 @@ logger = logging.getLogger(__name__)
 FIFTEEN_MINUTES = 15 * 60
 ONE_DAY = 24 * 60 * 60
 GENERIC_CODE_ERROR = AppError("INVALID_OR_EXPIRED_CODE", "invalid or expired code")
+# Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP de
+# SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire.
+GENERIC_LOGIN_ERROR = AppError("INVALID_CREDENTIALS", "invalid plate, phone or password")
 
 
 @dataclass(frozen=True)
@@ -153,6 +158,28 @@ def _verify_rules(container: Container, identity: _Identity, ip: str) -> list[Wi
             FIFTEEN_MINUTES,
             by_ip,
             OtpAttempt.occurred_at,
+        ),
+    ]
+
+
+def _password_login_rules(container: Container, identity: _Identity, ip: str) -> list[WindowRule]:
+    s = container.settings
+    by_phone = CustomerLoginAttempt.phone_hash == identity.phone_hash
+    by_ip = CustomerLoginAttempt.ip == ip
+    return [
+        WindowRule(
+            "customer_login_per_phone_15m",
+            s.customer_login_limit_per_phone_15m,
+            FIFTEEN_MINUTES,
+            by_phone,
+            CustomerLoginAttempt.occurred_at,
+        ),
+        WindowRule(
+            "customer_login_per_ip_15m",
+            s.customer_login_limit_per_ip_15m,
+            FIFTEEN_MINUTES,
+            by_ip,
+            CustomerLoginAttempt.occurred_at,
         ),
     ]
 
@@ -398,6 +425,94 @@ def _issue_access(
         role=Role.CLIENT,
         ttl_seconds=settings.access_token_ttl_customer_seconds,
         device_id=device.id,
+    )
+
+
+async def login_with_password(
+    session: AsyncSession,
+    *,
+    plate_raw: str,
+    phone_raw: str,
+    password: str,
+    device: DeviceIn,
+    ip: str,
+    user_agent: str | None,
+    container: Container,
+    codec: TokenCodec,
+    now: datetime,
+) -> CustomerSession:
+    """Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+    de SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du
+    propriétaire du projet. Tous les échecs renvoient ``INVALID_CREDENTIALS`` (identité
+    plaque + téléphone inconnue, ou mot de passe incorrect, ou aucun mot de passe attribué)."""
+    identity = _identity(container, plate_raw, phone_raw)
+    settings = container.settings
+    hasher = get_password_hasher(settings)
+
+    try:
+        await enforce(session, _password_login_rules(container, identity, ip), now)
+    except RateLimited as exc:
+        session.add(
+            CustomerLoginAttempt(
+                phone_hash=identity.phone_hash, ip=ip, outcome=CustomerLoginOutcome.RATE_LIMITED
+            )
+        )
+        await session.commit()
+        raise exc.to_app_error() from exc
+
+    match = await _find_match(session, identity)
+    customer = match[1] if match is not None else None
+    # Hash vérifié même si le client/mot de passe n'existe pas (hash factice) : temps constant.
+    password_hash = customer.password_hash if customer is not None else None
+    if not hasher.verify(password_hash, password) or customer is None:
+        session.add(
+            CustomerLoginAttempt(
+                phone_hash=identity.phone_hash, ip=ip, outcome=CustomerLoginOutcome.BAD_CREDENTIALS
+            )
+        )
+        await session.commit()
+        raise GENERIC_LOGIN_ERROR
+
+    assert password_hash is not None  # garanti par `hasher.verify(...)` ci-dessus
+    if hasher.needs_rehash(password_hash):
+        customer.password_hash = hasher.hash(password)
+
+    device_row = CustomerDevice(
+        customer_id=customer.id,
+        platform=device.platform,
+        device_name=device.device_name,
+        last_seen_at=now,
+    )
+    session.add(device_row)
+    await session.flush()
+    if device.push_token:
+        await _assign_push_token(session, device_row, device.push_token, now)
+
+    issued = await issue_refresh(
+        session,
+        subject_type=SubjectType.CUSTOMER,
+        family_id=device_row.id,
+        ttl=timedelta(days=settings.refresh_token_ttl_customer_days),
+        now=now,
+        customer_id=customer.id,
+        device_id=device_row.id,
+        ip=ip,
+        user_agent=user_agent,
+    )
+    session.add(
+        CustomerLoginAttempt(
+            phone_hash=identity.phone_hash, ip=ip, outcome=CustomerLoginOutcome.SUCCESS
+        )
+    )
+    await session.commit()
+
+    access_token, expires_in = _issue_access(codec, settings, customer, device_row)
+    return CustomerSession(
+        access_token=access_token,
+        expires_in=expires_in,
+        refresh_token=issued.token,
+        customer=customer,
+        device=device_row,
     )
 
 

@@ -15,7 +15,9 @@ from sqlalchemy import select
 
 from app.core.config import check_startup_guards, get_settings
 from app.core.container import build_container
+from app.core.security import get_password_hasher
 from app.db.models import AppUser, Customer, Vehicle
+from app.domain.crypto import generate_temporary_password
 from app.domain.enums import STAFF_ROLES
 
 
@@ -30,10 +32,14 @@ async def create_customer(args: argparse.Namespace) -> None:
             )
             if author is None or author.role not in STAFF_ROLES:
                 raise SystemExit(f"Auteur staff {args.author!r} introuvable.")
+            # Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de
+            # l'OTP de SPECS §7.3/§8.2, décision du propriétaire.
+            temporary_password = generate_temporary_password()
             customer = Customer(
                 first_name=args.first_name.strip(),
                 last_name=args.last_name.strip(),
                 created_by_user_id=author.id,
+                password_hash=get_password_hasher(settings).hash(temporary_password),
             )
             customer.phone = args.phone
             session.add(customer)
@@ -51,6 +57,7 @@ async def create_customer(args: argparse.Namespace) -> None:
             await session.commit()
             print(f"Client {customer.id} ({customer.full_name}, {customer.phone})")
             print(f"Véhicule {vehicle.id} ({vehicle.plate}, {vehicle.make} {vehicle.model})")
+            print(f"Mot de passe temporaire : {temporary_password}")
     finally:
         await container.engine.dispose()
 

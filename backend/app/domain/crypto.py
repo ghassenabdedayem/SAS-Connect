@@ -96,6 +96,17 @@ def generate_otp_code(length: int) -> str:
     return str(secrets.randbelow(10**length)).zfill(length)
 
 
+# Alphabet sans caractères ambigus (0/O, 1/I/l) : le mot de passe est lu à voix haute ou recopié
+# par le client depuis l'écran de l'agent.
+_TEMP_PASSWORD_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789"
+
+
+def generate_temporary_password(length: int = 10) -> str:
+    """Mot de passe client temporaire, tirage cryptographique (écart signalé, PROGRESS.md :
+    authentification client par mot de passe, en plus de l'OTP de SPECS §7.3/§8.2)."""
+    return "".join(secrets.choice(_TEMP_PASSWORD_ALPHABET) for _ in range(length))
+
+
 def hash_otp(pepper: bytes, challenge_id: UUID, code: str) -> str:
     """Hash à sens unique du code, lié au challenge (SPECS §9.4)."""
     if len(pepper) < MIN_PEPPER_BYTES:

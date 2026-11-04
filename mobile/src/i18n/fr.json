@@ -6,20 +6,16 @@
     "platePlaceholder": "123 تونس 4567",
     "phone": "Numéro de téléphone",
     "phonePlaceholder": "20 123 456",
-    "sendCode": "Recevoir un code par SMS",
-    "sentIfMatch": "Si les informations correspondent à un véhicule enregistré, un code vient d'être envoyé au numéro indiqué.",
-    "codeTitle": "Code de vérification",
-    "codeHint": "Saisissez le code à 6 chiffres reçu par SMS.",
-    "verify": "Se connecter",
-    "resend": "Renvoyer un code",
-    "devFetch": "Récupérer le code (dev)",
+    "password": "Mot de passe",
+    "passwordHint": "Communiqué par le garage lors de la création de votre dossier.",
+    "signIn": "Se connecter",
     "logout": "Se déconnecter",
     "sessionExpired": "Session expirée, reconnectez-vous."
   },
   "errors": {
-    "INVALID_OR_EXPIRED_CODE": "Code invalide ou expiré.",
+    "INVALID_CREDENTIALS": "Immatriculation, téléphone ou mot de passe incorrect.",
     "RATE_LIMITED": "Trop de tentatives. Patientez quelques minutes.",
-    "VALIDATION_ERROR": "Vérifiez l'immatriculation et le numéro saisis.",
+    "VALIDATION_ERROR": "Vérifiez les champs saisis.",
     "UNAUTHENTICATED": "Session expirée, reconnectez-vous."
   },
   "status": {

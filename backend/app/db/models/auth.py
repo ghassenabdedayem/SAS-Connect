@@ -20,6 +20,7 @@ from app.db.base import (
     uuid_pk,
 )
 from app.domain.enums import (
+    CustomerLoginOutcome,
     OtpKind,
     OtpOutcome,
     RevocationReason,
@@ -136,4 +137,27 @@ class StaffLoginAttempt(Base):
         enum_check("outcome", StaffLoginOutcome),
         Index("ix_staff_login_attempt_user", "username", "occurred_at"),
         Index("ix_staff_login_attempt_ip", "ip", "occurred_at"),
+    )
+
+
+class CustomerLoginAttempt(Base):
+    """Append-only : journal du rate limiting de la connexion client par mot de passe. Écart
+    signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP de
+    SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire
+    du projet."""
+
+    __tablename__ = "customer_login_attempt"
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    phone_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    ip: Mapped[str] = mapped_column(INET, nullable=False)
+    outcome: Mapped[CustomerLoginOutcome] = mapped_column(
+        enum_type(CustomerLoginOutcome, "outcome"), nullable=False
+    )
+    occurred_at: Mapped[datetime] = occurred_at_column()
+
+    __table_args__ = (
+        enum_check("outcome", CustomerLoginOutcome),
+        Index("ix_customer_login_attempt_phone", "phone_hash", "occurred_at"),
+        Index("ix_customer_login_attempt_ip", "ip", "occurred_at"),
     )

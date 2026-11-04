@@ -15,6 +15,7 @@
     "no": "Non",
     "logout": "Se déconnecter",
     "unknownError": "Une erreur est survenue. Réessayez.",
+    "invalidFields": "À corriger : {{fields}}.",
     "notFound": "Page introuvable."
   },
   "nav": {
@@ -67,6 +68,29 @@
     "INVALID_USER_STATUS": "Ce compte n'est pas dans le bon état pour cette action.",
     "CANNOT_DEACTIVATE_SELF": "Vous ne pouvez pas modifier votre propre compte.",
     "MODULE_DISABLED": "Ce module est désactivé par l'administrateur."
+  },
+  "fields": {
+    "customer": "Client",
+    "vehicle": "Véhicule",
+    "order": "Dossier",
+    "first_name": "Prénom",
+    "last_name": "Nom",
+    "full_name": "Nom complet",
+    "phone": "Téléphone (8 chiffres ou format international)",
+    "preferred_language": "Langue",
+    "plate": "Immatriculation (au moins un chiffre)",
+    "make": "Marque",
+    "model": "Modèle",
+    "color": "Couleur",
+    "year": "Année",
+    "entry_date": "Date d'entrée",
+    "release_min": "Sortie prévue au plus tôt",
+    "release_max": "Sortie prévue au plus tard",
+    "not_applicable_steps": "Étapes non applicables",
+    "comment": "Commentaire",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "customer_id": "Client"
   },
   "status": {
     "DIAGNOSTIC": "Diagnostic",
@@ -138,6 +162,9 @@
     "releaseMax": "Au plus tard",
     "setPayment": "Statut de règlement",
     "applicability": "Étapes conditionnelles",
+    "applicabilityReview": "Étapes concernées par ce dossier",
+    "applicabilityReviewHint": "Le diagnostic est terminé : validez les étapes conditionnelles avant d'avancer.",
+    "applicabilityHint": "Facultatif. L'étape doit être postérieure à l'étape en cours.",
     "applicable": "Applicable",
     "notApplicable": "Non applicable",
     "closeOrder": "Clôturer (véhicule restitué)",
@@ -192,7 +219,13 @@
     "revokeAccess": "Réinitialiser l'accès mobile",
     "revokeTitle": "Réinitialiser l'accès du client ?",
     "revokeBody": "Tous les appareils et sessions de ce client seront déconnectés. Il devra se reconnecter avec sa plaque et son téléphone.",
-    "revoked": "Accès réinitialisé."
+    "revoked": "Accès réinitialisé.",
+    "resetPassword": "Nouveau mot de passe",
+    "resetPasswordTitle": "Générer un nouveau mot de passe ?",
+    "resetPasswordBody": "L'ancien mot de passe ne fonctionnera plus. Le nouveau ne sera affiché qu'une seule fois : notez-le pour le communiquer au client.",
+    "newPasswordTitle": "Mot de passe du client",
+    "newPasswordHint": "À communiquer au client — il ne sera plus affiché ensuite.",
+    "newPasswordAcknowledge": "J'ai noté le mot de passe"
   },
   "vehicle": {
     "plate": "Immatriculation",

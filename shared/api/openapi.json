@@ -267,6 +267,48 @@
         }
       }
     },
+    "/api/v1/auth/customer/login": {
+      "post": {
+        "tags": [
+          "auth-customer"
+        ],
+        "summary": "Login",
+        "description": "Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP\nci-dessus (aucune passerelle SMS retenue pour le démarrage), décision du propriétaire.",
+        "operationId": "login_api_v1_auth_customer_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPasswordLoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerTokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/customer/refresh": {
       "post": {
         "tags": [
@@ -1104,7 +1146,51 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CustomerView"
+                  "$ref": "#/components/schemas/CustomerCreated"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/reset-password": {
+      "post": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Reset Customer Password",
+        "description": "Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP\nde SPECS §7.3/§8.2, décision du propriétaire.",
+        "operationId": "reset_customer_password_api_v1_customers__customer_id__reset_password_post",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPasswordReset"
                 }
               }
             }
@@ -2165,6 +2251,57 @@
         ],
         "title": "CorrectStatusIn"
       },
+      "CustomerCreated": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "first_name": {
+            "type": "string",
+            "title": "First Name"
+          },
+          "last_name": {
+            "type": "string",
+            "title": "Last Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "preferred_language": {
+            "type": "string",
+            "title": "Preferred Language"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "first_name",
+          "last_name",
+          "phone",
+          "preferred_language",
+          "created_at",
+          "updated_at",
+          "temporary_password"
+        ],
+        "title": "CustomerCreated"
+      },
       "CustomerIn": {
         "properties": {
           "first_name": {
@@ -2459,6 +2596,52 @@
           "updated_at"
         ],
         "title": "CustomerOrderSummary"
+      },
+      "CustomerPasswordLoginIn": {
+        "properties": {
+          "plate": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Plate"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Phone"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "device": {
+            "$ref": "#/components/schemas/DeviceIn"
+          }
+        },
+        "type": "object",
+        "required": [
+          "plate",
+          "phone",
+          "password",
+          "device"
+        ],
+        "title": "CustomerPasswordLoginIn"
+      },
+      "CustomerPasswordReset": {
+        "properties": {
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temporary_password"
+        ],
+        "title": "CustomerPasswordReset"
       },
       "CustomerRef": {
         "properties": {
@@ -3914,6 +4097,17 @@
             },
             "type": "array",
             "title": "Applicability History"
+          },
+          "customer_temporary_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Temporary Password"
           }
         },
         "type": "object",

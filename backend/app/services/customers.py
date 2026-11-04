@@ -12,9 +12,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.schemas.common import PageParams
 from app.api.schemas.orders import CustomerIn, CustomerView, VehicleIn, VehicleUpdateIn, VehicleView
+from app.core.config import Settings
 from app.core.errors import AppError, not_found
+from app.core.security import get_password_hasher
 from app.db.models import AppUser, Customer, Vehicle
 from app.db.pii import pii
+from app.domain.crypto import generate_temporary_password
 from app.domain.errors import NormalizationError
 from app.domain.normalization import normalize_phone, normalize_plate
 
@@ -59,17 +62,35 @@ async def get_vehicle(session: AsyncSession, vehicle_id: uuid.UUID) -> Vehicle:
     return vehicle
 
 
-async def create_customer(session: AsyncSession, data: CustomerIn, author: AppUser) -> Customer:
+async def create_customer(
+    session: AsyncSession, data: CustomerIn, author: AppUser, settings: Settings
+) -> tuple[Customer, str]:
+    """Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+    de SPECS §7.3/§8.2, décision du propriétaire. Un mot de passe temporaire est généré et
+    renvoyé en clair une seule fois (à communiquer au client) ; seul son hash est conservé."""
+    temporary_password = generate_temporary_password()
     customer = Customer(
         first_name=data.first_name,
         last_name=data.last_name,
         preferred_language=data.preferred_language,
         created_by_user_id=author.id,
+        password_hash=get_password_hasher(settings).hash(temporary_password),
     )
     customer.phone = data.phone
     session.add(customer)
     await session.flush()
-    return customer
+    return customer, temporary_password
+
+
+async def reset_customer_password(
+    session: AsyncSession, customer: Customer, settings: Settings
+) -> str:
+    """Écart signalé (PROGRESS.md) : idem. Nouveau mot de passe temporaire, l'ancien devient
+    inutilisable immédiatement (le hash est remplacé)."""
+    temporary_password = generate_temporary_password()
+    customer.password_hash = get_password_hasher(settings).hash(temporary_password)
+    await session.flush()
+    return temporary_password
 
 
 async def update_customer(session: AsyncSession, customer: Customer, data: CustomerIn) -> Customer:

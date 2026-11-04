@@ -10,8 +10,10 @@ from fastapi import APIRouter, Depends, Query, status
 from app.api.deps import ContainerDep, SessionDep, StaffDep
 from app.api.schemas.common import Page, PageParams
 from app.api.schemas.orders import (
+    CustomerCreated,
     CustomerIn,
     CustomerListItem,
+    CustomerPasswordReset,
     CustomerSheet,
     CustomerSheetVehicle,
     CustomerView,
@@ -43,13 +45,32 @@ async def list_customers(
     return Page(items=items, total=total, page=page.page, page_size=page.page_size)
 
 
-@router.post("/customers", status_code=status.HTTP_201_CREATED, response_model=CustomerView)
+@router.post("/customers", status_code=status.HTTP_201_CREATED, response_model=CustomerCreated)
 async def create_customer(
-    data: CustomerIn, session: SessionDep, principal: StaffDep
-) -> CustomerView:
-    customer = await customers_service.create_customer(session, data, principal.user)
+    data: CustomerIn, session: SessionDep, container: ContainerDep, principal: StaffDep
+) -> CustomerCreated:
+    customer, temporary_password = await customers_service.create_customer(
+        session, data, principal.user, container.settings
+    )
     await session.commit()
-    return customers_service.customer_view(customer)
+    return CustomerCreated(
+        **customers_service.customer_view(customer).model_dump(),
+        temporary_password=temporary_password,
+    )
+
+
+@router.post("/customers/{customer_id}/reset-password", response_model=CustomerPasswordReset)
+async def reset_customer_password(
+    customer_id: uuid.UUID, session: SessionDep, container: ContainerDep, _: StaffDep
+) -> CustomerPasswordReset:
+    """Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+    de SPECS §7.3/§8.2, décision du propriétaire."""
+    customer = await customers_service.get_customer(session, customer_id)
+    temporary_password = await customers_service.reset_customer_password(
+        session, customer, container.settings
+    )
+    await session.commit()
+    return CustomerPasswordReset(temporary_password=temporary_password)
 
 
 @router.get("/customers/{customer_id}", response_model=CustomerSheet)

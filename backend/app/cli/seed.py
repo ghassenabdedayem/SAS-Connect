@@ -347,7 +347,9 @@ async def seed(container: Container) -> str:
                     ).model_dump(),
                 }
             )
-            bundle = await repair_orders.create_order(session, data, agent, settings, start)
+            bundle, _temporary_password = await repair_orders.create_order(
+                session, data, agent, settings, start
+            )
             customers[phone_key] = bundle.customer
             order_id = bundle.order.id
             moment = start

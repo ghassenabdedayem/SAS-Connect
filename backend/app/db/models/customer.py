@@ -34,6 +34,12 @@ class Customer(Base):
     preferred_language: Mapped[str] = mapped_column(
         String(5), nullable=False, default="fr", server_default="fr"
     )
+    # Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+    # de SPECS §7.3/§8.2 (aucune passerelle SMS retenue pour le démarrage), décision du
+    # propriétaire du projet. Argon2id (app.core.security.PasswordHasher, même mécanisme que
+    # app_user). NULL pour un client sans mot de passe attribué : connexion par mot de passe
+    # refusée (`PasswordHasher.verify(None, ...)` renvoie toujours faux, temps constant).
+    password_hash: Mapped[str | None] = mapped_column(Text)
     created_by_user_id: Mapped[uuid.UUID] = mapped_column(fk("app_user.id"), nullable=False)
     created_at: Mapped[datetime] = created_at_column()
     updated_at: Mapped[datetime] = updated_at_column()
