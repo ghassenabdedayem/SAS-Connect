@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { type OrderDetail, type OrderStatus, type PaymentStatus, useOrder, useOrderActions, usePaymentModule } from "../../api/hooks";
@@ -8,6 +8,7 @@ import { Stepper } from "../../components/Stepper";
 import { ConfirmSheet, ErrorBanner, Field, PaymentBadge, Spinner, StatusBadge } from "../../components/ui";
 import { formatDate, formatDateTime } from "../../lib/dates";
 import { formatPhone, vehicleLabel } from "../../lib/format";
+import { AdvanceSheet } from "./AdvanceSheet";
 import { releaseText } from "./OrdersListPage";
 
 type Sheet = "advance" | "close" | "correct" | "cancel" | null;
@@ -71,6 +72,13 @@ function buildTimeline(
 export function OrderDetailPage() {
   const { id = "" } = useParams();
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Écart signalé (PROGRESS.md) : authentification client par mot de passe, en plus de l'OTP
+  // de SPECS §7.3/§8.2 — présent une seule fois, juste après la création d'un nouveau client.
+  const [newCustomerPassword, setNewCustomerPassword] = useState<string | null>(
+    (location.state as { customerTemporaryPassword?: string } | null)?.customerTemporaryPassword ?? null,
+  );
   const { user } = useAuth();
   const admin = isSuperAdmin(user);
   const order = useOrder(id);
@@ -146,6 +154,23 @@ export function OrderDetailPage() {
       </div>
 
       <ErrorBanner error={error} />
+      {newCustomerPassword ? (
+        <div className="card space-y-2 border-2 border-amber-400 bg-amber-50">
+          <h2 className="font-semibold">{t("customer.newPasswordTitle")}</h2>
+          <p className="text-sm text-slate-700">{t("customer.newPasswordHint")}</p>
+          <p className="select-all rounded-lg bg-white px-3 py-2 font-mono text-lg tracking-wide">{newCustomerPassword}</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setNewCustomerPassword(null);
+              navigate(location.pathname, { replace: true });
+            }}
+          >
+            {t("customer.newPasswordAcknowledge")}
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card space-y-3 lg:col-span-1">
@@ -258,11 +283,9 @@ export function OrderDetailPage() {
                   </label>
                 ))}
               </div>
-              {data.current_status !== "DIAGNOSTIC" ? (
-                <Field label={t("orders.commentRequired")}>
-                  <input className="input" value={applicabilityComment} onChange={(e) => setApplicabilityComment(e.target.value)} />
-                </Field>
-              ) : null}
+              <Field label={t("orders.comment")} hint={t("orders.applicabilityHint")}>
+                <input className="input" value={applicabilityComment} onChange={(e) => setApplicabilityComment(e.target.value)} />
+              </Field>
             </div>
           ) : null}
 
@@ -282,20 +305,7 @@ export function OrderDetailPage() {
         </section>
       </div>
 
-      <ConfirmSheet
-        open={sheet === "advance"}
-        title={t("orders.advanceTitle")}
-        body={t("orders.advanceBody", {
-          reference: data.reference,
-          vehicle: data.vehicle.plate,
-          from: t(`status.${data.current_status}`),
-          to: data.next_step ? t(`status.${data.next_step}`) : "",
-        })}
-        confirmLabel={t("orders.advance")}
-        busy={busy}
-        onConfirm={() => void run(() => actions.advance.mutateAsync({ id, body: { expected_status: data.current_status } }))}
-        onClose={() => setSheet(null)}
-      />
+      <AdvanceSheet order={sheet === "advance" ? data : null} onClose={() => setSheet(null)} />
       <ConfirmSheet
         open={sheet === "close"}
         title={t("orders.closeTitle")}

@@ -2,16 +2,15 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 
-import { RequestError } from "../../api/client";
 import {
   type OrderFilters,
   type OrderStatus,
   type OrderSummary,
-  useOrderActions,
   useOrders,
   usePaymentModule,
 } from "../../api/hooks";
-import { ConfirmSheet, ErrorBanner, PaymentBadge, Spinner, StatusBadge } from "../../components/ui";
+import { ErrorBanner, PaymentBadge, Spinner, StatusBadge } from "../../components/ui";
+import { AdvanceSheet } from "./AdvanceSheet";
 import { formatDate, formatShortDate } from "../../lib/dates";
 import { formatPhone, vehicleLabel } from "../../lib/format";
 
@@ -41,7 +40,6 @@ export function OrdersListPage() {
   const [status, setStatus] = useState<OrderStatus | "">("");
   const [grouped, setGrouped] = useState(true);
   const [pending, setPending] = useState<OrderSummary | null>(null);
-  const [actionError, setActionError] = useState<unknown>(null);
   const paymentEnabled = usePaymentModule();
 
   const filters: OrderFilters = useMemo(
@@ -49,25 +47,12 @@ export function OrdersListPage() {
     [scope, late, search, status],
   );
   const orders = useOrders(filters);
-  const { advance } = useOrderActions();
 
   const groups = useMemo(() => {
     const items = orders.data?.items ?? [];
     if (!grouped) return [{ status: null, items }];
     return STATUSES.map((s) => ({ status: s, items: items.filter((o) => o.current_status === s) })).filter((g) => g.items.length);
   }, [orders.data, grouped]);
-
-  async function confirmAdvance() {
-    if (!pending) return;
-    setActionError(null);
-    try {
-      await advance.mutateAsync({ id: pending.id, body: { expected_status: pending.current_status } });
-      setPending(null);
-    } catch (err) {
-      setActionError(err);
-      if (err instanceof RequestError && err.code === "STALE_STATE") setPending(null);
-    }
-  }
 
   return (
     <div className="space-y-4">
@@ -113,7 +98,7 @@ export function OrdersListPage() {
         </div>
       </div>
 
-      <ErrorBanner error={actionError ?? orders.error} />
+      <ErrorBanner error={orders.error} />
       {orders.isPending ? <Spinner /> : null}
       {orders.data && orders.data.items.length === 0 ? <p className="text-slate-500">{t("orders.empty")}</p> : null}
 
@@ -154,7 +139,7 @@ export function OrdersListPage() {
                     <span className="badge bg-slate-200 text-slate-700">{t(`closure.${order.closure_reason}`)}</span>
                   ) : order.next_step ? (
                     // Interaction 1/2 : le bouton porte déjà l'étape cible.
-                    <button type="button" className="btn-primary" onClick={() => setPending(order)} disabled={advance.isPending}>
+                    <button type="button" className="btn-primary" onClick={() => setPending(order)}>
                       {t("orders.advance")} {t("orders.advanceTo", { step: t(`status.${order.next_step}`) })}
                     </button>
                   ) : (
@@ -167,24 +152,7 @@ export function OrdersListPage() {
         </section>
       ))}
 
-      <ConfirmSheet
-        open={pending !== null}
-        title={t("orders.advanceTitle")}
-        body={
-          pending
-            ? t("orders.advanceBody", {
-                reference: pending.reference,
-                vehicle: pending.vehicle.plate,
-                from: t(`status.${pending.current_status}`),
-                to: pending.next_step ? t(`status.${pending.next_step}`) : "",
-              })
-            : ""
-        }
-        confirmLabel={t("orders.advance")}
-        busy={advance.isPending}
-        onConfirm={confirmAdvance}
-        onClose={() => setPending(null)}
-      />
+      <AdvanceSheet order={pending} onClose={() => setPending(null)} />
     </div>
   );
 }

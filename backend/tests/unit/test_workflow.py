@@ -310,7 +310,9 @@ def test_applicability_after_diagnostic_requires_super_admin() -> None:
 
 def test_applicability_never_requires_a_comment() -> None:
     """[D-40] : aucune phase n'exige de commentaire."""
-    after_diagnostic = set_applicability(state(S.COMMANDE_PIECES), Role.SUPER_ADMIN, S.PEINTURE, False)
+    after_diagnostic = set_applicability(
+        state(S.COMMANDE_PIECES), Role.SUPER_ADMIN, S.PEINTURE, False
+    )
     assert after_diagnostic.phase == ApplicabilityPhase.CORRECTION_ADMIN
     assert after_diagnostic.comment is None
     during = set_applicability(state(S.DIAGNOSTIC), Role.AGENT, S.PEINTURE, False, "   ")

@@ -86,7 +86,8 @@ web/                           Back-office React + Vite + Tailwind (non construi
 ├── src/auth/                  store (jeton en mémoire), api, pages (login, inscription, attente)
 ├── src/api/                   client (refresh cookie), hooks TanStack Query
 ├── src/components/            ui (ErrorBanner, Field, badges, ConfirmSheet), PlateInput, Stepper
-├── src/features/orders/       OrdersListPage (avancer en 2 interactions), OrderCreatePage, OrderDetailPage
+├── src/features/orders/       OrdersListPage (avancer en 2 interactions), OrderCreatePage, OrderDetailPage,
+│                              AdvanceSheet (confirmation d'avancement + validation des étapes conditionnelles au diagnostic)
 ├── src/features/customers/    CustomersPage, CustomerPage (revoke-access admin), VehiclePage
 ├── src/features/admin/        OverviewPage, UsersPage, NotificationsPage
 ├── src/i18n/fr.json           Toutes les chaînes

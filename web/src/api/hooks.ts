@@ -68,11 +68,12 @@ export function useOrders(filters: OrderFilters) {
   });
 }
 
-export function useOrder(id: string) {
+export function useOrder(id: string, enabled = true) {
   return useQuery({
     queryKey: keys.order(id),
     queryFn: async () =>
       unwrap(await api.GET("/api/v1/repair-orders/{order_id}", { params: { path: { order_id: id } } })),
+    enabled: enabled && Boolean(id),
   });
 }
 

@@ -250,7 +250,9 @@ async def test_applicability_rules_by_role(
     )
     assert admin_change.status_code == 200
     history = admin_change.json()["applicability_history"]
-    assert history[-1]["phase"] == "CORRECTION_ADMIN" and history[-1]["comment"] == "pas de mécanique"
+    assert (
+        history[-1]["phase"] == "CORRECTION_ADMIN" and history[-1]["comment"] == "pas de mécanique"
+    )
 
 
 async def test_release_window_and_payment(
