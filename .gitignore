@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 !.env.prod.example
+CREDENTIALS_LOCAL.txt
 
 # Python
 __pycache__/
